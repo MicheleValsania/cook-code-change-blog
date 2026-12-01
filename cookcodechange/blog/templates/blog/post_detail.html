@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,6 +15,12 @@
         <meta property="og:title" content="{{ post.seo_title }}">
         {% else %}
         <meta property="og:title" content="{{ post.title }}">
+        {% endif %}
+        <meta property="og:description" content="{{ post.meta_description|default:post.title }}">
+        <meta property="og:type" content="article">
+        <meta property="og:url" content="{{ request.build_absolute_uri }}">
+        {% if post.image %}
+        <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ post.image.url }}">
         {% endif %}
         <link rel="stylesheet" href="{% static 'css/stylesheet.css' %}">
         <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
@@ -32,9 +38,9 @@
         </div>
         <nav class="main-menu">
             <ul>
-                <li><a href="{% url 'category_posts' 'Cook' %}">Cook</a></li>
-                <li><a href="{% url 'category_posts' 'Code' %}">Code</a></li>
-                <li><a href="{% url 'category_posts' 'Change' %}">Change</a></li>
+                <li><a href="{% url 'portfolio:portfolio' %}">Cook</a></li>
+                <li><a href="{% url 'codeur' %}">Code</a></li>
+                <li><a href="{% url 'explorateur' %}">Change</a></li>
             </ul>
         </nav>
     </header>
@@ -42,14 +48,14 @@
         <!-- Riquadro principale -->
         <section class="wide-post">
             <h1>{{ post.title }}</h1>
-            <p>{{ post.created_at|date:"F d, Y" }}</p>
+            <p>{{ post.created_at|date:"j F Y" }}</p>
             <div class="content">{{ post.content|safe }}</div>
         </section>
         
         <!-- Colonna laterale -->
         <aside class="post-sidebar">
             <div class="related-posts">
-                <h3>More from {{ post.category }}</h3>
+                <h3>Dans la même rubrique</h3>
                 <ul class="post-list">
                     {% if related_posts %}
                         {% for post in related_posts %}
@@ -60,7 +66,7 @@
                             </li>
                         {% endfor %}
                     {% else %}
-                        <li class="post-list-item">No other posts in this category</li>
+                        <li class="post-list-item">Aucun autre article dans cette rubrique</li>
                     {% endif %}
                 </ul>
             </div>

@@ -1,6 +1,12 @@
+import html
+import logging
+
 from django.db import models
+from django.utils.html import strip_tags
 from django.utils import timezone
 from django_ckeditor_5.fields import CKEditor5Field
+
+logger = logging.getLogger(__name__)
 
 class Tag(models.Model):
     name = models.CharField(max_length=50, unique=True)  # Nome univoco del tag
@@ -35,55 +41,64 @@ class Post(models.Model):
     class Meta:
         ordering = ['-created_at']
 
+    def plain_text(self):
+        """Testo del contenuto senza HTML né entità (&nbsp;, &eacute;...)."""
+        return " ".join(html.unescape(strip_tags(self.content or "")).split())
+
+    @staticmethod
+    def _auto_meta_description(text):
+        return text[:157].rstrip() + "..." if len(text) > 160 else text
+
+    def _meta_description_is_auto(self):
+        """True se la meta description attuale è quella generata dal contenuto salvato.
+
+        Così, quando il contenuto cambia, una descrizione automatica viene
+        aggiornata, mentre una scritta a mano nell'admin viene mantenuta.
+        """
+        if not self.pk:
+            return False
+        previous = Post.objects.filter(pk=self.pk).only('content').first()
+        if previous is None:
+            return False
+        return self.meta_description == self._auto_meta_description(previous.plain_text())
+
     def save(self, *args, **kwargs):
-        print("Starting save method...")
-        if not self.pk:  # Nuovo post
-            print(f"New post detected - Title: {self.title}")
-            
-            if not self.meta_description:
-                self.meta_description = self.content[:157] + "..." if len(self.content) > 160 else self.content
-                print(f"Generated meta description: {self.meta_description}")
-                
-            if not self.keywords:
-                words = [w.strip('.,!?()[]{}') for w in self.content.lower().split()]
-                words = [w for w in words if len(w) > 3 and w.isalnum()]
-                word_freq = {}
-                for word in words:
-                    word_freq[word] = word_freq.get(word, 0) + 1
-                self.keywords = ', '.join(sorted(word_freq, key=word_freq.get, reverse=True)[:5])
-                print(f"Generated keywords: {self.keywords}")
-            
-            score = self._calculate_seo_score()
-            print(f"Calculated SEO score: {score}")
-            self.seo_score = score
-        
+        text = self.plain_text()
+
+        if not self.meta_description or self._meta_description_is_auto():
+            self.meta_description = self._auto_meta_description(text)
+
+        if not self.keywords:
+            words = [w.strip('.,!?()[]{}«»:;"\'').lower() for w in text.split()]
+            words = [w for w in words if len(w) > 3 and w.isalnum()]
+            word_freq = {}
+            for word in words:
+                word_freq[word] = word_freq.get(word, 0) + 1
+            self.keywords = ', '.join(sorted(word_freq, key=word_freq.get, reverse=True)[:5])
+
+        self.seo_score = self._calculate_seo_score(text)
+        logger.debug("Post '%s': SEO score %s", self.title, self.seo_score)
+
         super().save(*args, **kwargs)
 
-    def _calculate_seo_score(self):
-        print("Calculating SEO score...")
+    def _calculate_seo_score(self, text):
         score = 70
-        print(f"Initial score: {score}")
-        
+
         if 20 <= len(self.title) <= 60:
             score += 10
-            print(f"Title length bonus: +10")
-            
-        if self.keywords and any(keyword in self.title.lower() for keyword in self.keywords.split(',')):
+
+        keywords = [k.strip() for k in self.keywords.split(',') if k.strip()]
+        if any(keyword in self.title.lower() for keyword in keywords):
             score += 5
-            print(f"Keyword in title bonus: +5")
-            
-        word_count = len(self.content.split())
-        if word_count > 300:
+
+        if len(text.split()) > 300:
             score += 10
-            print(f"Content length bonus: +10")
-        
+
         if self.meta_description and 50 <= len(self.meta_description) <= 160:
             score += 5
-            print(f"Meta description bonus: +5")
-        
-        print(f"Final score: {score}")
+
         return min(100, score)
-    
+
 
 class Resource(models.Model):
     title = models.CharField(max_length=100)

@@ -47,7 +47,7 @@
                 {% if posts %}
                     <div class="wide-post">
                         <h2>{{ posts.0.title }}</h2>
-                        <p><small>{{ posts.0.created_at|date:"F d, Y" }}</small></p>
+                        <p><small>{{ posts.0.created_at|date:"j F Y" }}</small></p>
                         <div class="article-content">
                             {% if posts.0.image %}
                                 <div class="post-image-container">
@@ -64,7 +64,7 @@
                         {% for post in posts|slice:"1:" %}
                             <div class="column">
                                 <h2>{{ post.title }}</h2>
-                                <p><small>{{ post.created_at|date:"F d, Y" }}</small></p>
+                                <p><small>{{ post.created_at|date:"j F Y" }}</small></p>
                                 {% if post.image %}
                                     <div class="post-image-container">
                                         <img src="{{ post.image.url }}" alt="{{ post.title }}" class="post-image">
@@ -86,7 +86,7 @@
     </main>
 
     <footer>
-        <p class="footer">&copy; {% now "Y" %} Michele Valsania. Designed with passion for cooking and coding.</p>
+        <p class="footer">&copy; {% now "Y" %} Michele Valsania. Conçu avec passion, entre cuisine et code.</p>
     </footer>
 </body>
 </html>

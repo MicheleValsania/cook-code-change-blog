@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ category }} - Cook Code Change</title>
+    <title>{{ title }} - Cook Code Change</title>
     <link rel="stylesheet" href="/static/css/stylesheet.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
 </head>
@@ -41,12 +41,12 @@
     <div class="category-layout">
         <!-- Sidebar con archivio -->
         <aside class="category-sidebar">
-            <h3>{{ category }} Archive</h3>
+            <h3>Archives</h3>
             <ul class="archive-list">
                 {% for post in archive %}
                     <li>
                         <a href="{% url 'post_detail' post.id %}">{{ post.title }}</a>
-                        <span class="post-date">{{ post.created_at|date:"M d, Y" }}</span>
+                        <span class="post-date">{{ post.created_at|date:"j M Y" }}</span>
                     </li>
                 {% endfor %}
             </ul>
@@ -54,12 +54,12 @@
 
         <!-- Main content area -->
         <main class="category-main">
-            <h2>Latest Posts in {{ category }}</h2>
+            <h2>{{ title }}</h2>
             <div class="posts-grid">
                 {% for post in posts %}
                     <article class="post-card">
                         <h3><a href="{% url 'post_detail' post.id %}">{{ post.title }}</a></h3>
-                        <p class="post-date">{{ post.created_at|date:"F d, Y" }}</p>
+                        <p class="post-date">{{ post.created_at|date:"j F Y" }}</p>
                         {% if post.image %}
                             <div class="post-image-container">
                                 <img src="{{ post.image.url }}" alt="{{ post.title }}" class="post-image">
@@ -76,7 +76,7 @@
     </div>
 
     <footer>
-        <p>&copy; {% now "Y" %} Cook Code Change. Designed with passion for cooking and coding.</p>
+        <p>&copy; {% now "Y" %} Cook Code Change. Conçu avec passion, entre cuisine et code.</p>
     </footer>
 </body>
 </html>
