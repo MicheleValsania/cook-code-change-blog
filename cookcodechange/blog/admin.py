@@ -1,9 +1,11 @@
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
+from django.views.decorators.http import require_POST
 from .models import Post, Tag, Resource, StaticPage
 import json
+
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
@@ -22,7 +24,7 @@ class ResourceAdmin(admin.ModelAdmin):
     list_per_page = 20
     
     def get_url_link(self, obj):
-        return mark_safe(f'<a href="{obj.url}" target="_blank">{obj.url}</a>')
+        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', obj.url, obj.url)
     get_url_link.short_description = 'URL'
 
 @admin.register(Post)
@@ -63,53 +65,40 @@ class PostAdmin(admin.ModelAdmin):
 
     def get_image_thumbnail(self, obj):
         if obj.image:
-            return mark_safe(f'<img src="{obj.image.url}" width="50" height="50" style="object-fit: cover;" />')
+            return format_html('<img src="{}" width="50" height="50" style="object-fit: cover;" />', obj.image.url)
         return ''
     get_image_thumbnail.short_description = 'Image'
 
     def get_image_preview(self, obj):
         if obj.image:
-            return mark_safe(f'<img src="{obj.image.url}" width="200" style="max-height: 200px; object-fit: contain;" />')
+            return format_html('<img src="{}" width="200" style="max-height: 200px; object-fit: contain;" />', obj.image.url)
         return ''
     get_image_preview.short_description = 'Image Preview'
 
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
-            path('analyze-seo/', self.analyze_seo_view, name='analyze-seo'),
+            # admin_view: solo utenti staff autenticati possono chiamarla
+            path('analyze-seo/', self.admin_site.admin_view(require_POST(self.analyze_seo_view)), name='analyze-seo'),
         ]
         return custom_urls + urls
 
-    def save_model(self, request, obj, form, change):
-        print("AdminModel: Starting save_model...")
-        super().save_model(request, obj, form, change)
-        print("AdminModel: save_model completed")
-
     def analyze_seo_view(self, request):
-        if request.method == 'POST':
-            try:
-                print("AdminModel: Starting analyze_seo_view...")
-                data = json.loads(request.body)
-                title = data.get('title', '')
-                content = data.get('content', '')
-                
-                temp_post = Post(title=title, content=content)
-                score = temp_post._calculate_seo_score()
-                
-                return JsonResponse({
-                    'success': True,
-                    'score': score,
-                    'suggestions': [
-                        f'Lunghezza titolo: {len(title)} caratteri',
-                        f'Lunghezza contenuto: {len(content.split())} parole'
-                    ]
-                })
-            except Exception as e:
-                print(f"AdminModel Error: {str(e)}")
-                return JsonResponse({
-                    'success': False, 
-                    'error': str(e)
-                }, status=400)
+        try:
+            data = json.loads(request.body)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({'success': False, 'error': 'JSON non valido'}, status=400)
+
+        temp_post = Post(title=data.get('title', ''), content=data.get('content', ''))
+        text = temp_post.plain_text()
+        return JsonResponse({
+            'success': True,
+            'score': temp_post._calculate_seo_score(text),
+            'suggestions': [
+                f'Lunghezza titolo: {len(temp_post.title)} caratteri',
+                f'Lunghezza contenuto: {len(text.split())} parole',
+            ],
+        })
 
 @admin.register(StaticPage)
 class StaticPageAdmin(admin.ModelAdmin):

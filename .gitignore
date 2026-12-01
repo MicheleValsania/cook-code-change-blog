@@ -5,3 +5,10 @@ db.sqlite3
 staticfiles/
 
 .codegpt
+# Segreti e configurazione locale
+.env
+*.env
+!.env.example
+
+# File caricati dagli utenti (vivono sul server, non nel repo)
+cookcodechange/media/

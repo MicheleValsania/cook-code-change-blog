@@ -1,5 +1,9 @@
 # blog/views.py
+from django.http import Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404
+from django.views.decorators.http import require_GET
+
+from .instagram import get_instagram_posts
 from .models import Post, Tag, Resource, StaticPage
 import logging
 
@@ -24,10 +28,10 @@ def posts_by_tag(request, tag_name):
     logger.debug(f'Fetching posts for tag: {tag_name}')
     tag = get_object_or_404(Tag, name=tag_name)
     posts = tag.posts.all().order_by('-created_at')
-    logger.debug(f'Found {len(posts)} posts for tag {tag_name}')
     return render(request, 'blog/posts_by_tag.html', {
-        'tag': tag, 
-        'posts': posts
+        'title': f'Articles : {tag.name}',
+        'posts': posts,
+        'archive': _archive(),
     })
 
 def post_detail(request, pk):
@@ -40,14 +44,28 @@ def post_detail(request, pk):
         'related_posts': related_posts
     })
 
+CATEGORY_TITLES = {
+    'VENTRE': 'Le Ventre',
+    'TETE': 'La Tête',
+    'COEUR': 'Le Cœur',
+}
+
+
 def category_posts(request, category):
     logger.debug(f'Fetching posts for category: {category}')
+    if category not in CATEGORY_TITLES:
+        raise Http404('Catégorie inconnue')
     posts = Post.objects.filter(category=category).order_by('-created_at')
-    logger.debug(f'Found {posts.count()} posts for category {category}')
     return render(request, 'blog/posts_by_tag.html', {
-        'posts': posts, 
-        'tag_name': category,  # Usiamo tag_name per mantenere compatibilità con il template
+        'title': CATEGORY_TITLES[category],
+        'posts': posts,
+        'archive': _archive(),
     })
+
+
+def _archive(limit=20):
+    """Derniers articles du blog, pour la colonne « Archives »."""
+    return Post.objects.only('id', 'title', 'created_at').order_by('-created_at')[:limit]
 
 
 def codeur_page(request):
@@ -63,3 +81,8 @@ def explorateur_page(request):
     return render(request, 'blog/explorateur.html', {
         'page': page,
     })
+
+
+@require_GET
+def instagram_feed(request):
+    return JsonResponse({'posts': get_instagram_posts()})
