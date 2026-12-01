@@ -1,9 +1,8 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Michele Valsania</title>
+{% extends "base.html" %}
+
+{% block seo %}{% include "partials/seo.html" with title="Michele Valsania – Cook Code Change" description="Michele Valsania, chef privé à Grasse (Alpes-Maritimes) : cuisine italo-provençale, code et changement. Portfolio, blog et projets." %}{% endblock %}
+
+{% block head %}
     <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Dancing+Script:wght@500&family=Source+Serif+Pro:wght@400;600&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
     <style>
@@ -161,8 +160,9 @@
             transform: rotate(360deg);
         }
     </style>
-</head>
-<body>
+{% endblock %}
+
+{% block body %}
     <div class="container">
         <div class="content">
             <h1 class="main-title">
@@ -172,14 +172,14 @@
                         Cook
                     </span>
                 </a>
-                <a href="codeur" class="word-container">
+                <a href="{% url 'codeur' %}" class="word-container">
                     <span class="main-word code">
                         <i class="fas fa-code icon"></i>
                         Code
                     </span>
                     <span class="subtitle">Le Codeur</span>
                 </a>
-                <a href="explorateur" class="word-container">
+                <a href="{% url 'explorateur' %}" class="word-container">
                     <span class="main-word change">
                         <i class="fas fa-sync-alt icon"></i>
                         Change
@@ -187,7 +187,7 @@
                     <span class="subtitle">L'Explorateur</span>
                 </a>
             </h1>
-            <a href="/blog" class="blog-link">Le Blog</a>
+            <a href="{% url 'homepage' %}" class="blog-link">Le Blog</a>
         </div>
     </div>
 
@@ -195,11 +195,13 @@
         <p>MICHELE VALSANIA • <span id="year"></span></p>
     </footer>
 
+{% endblock %}
+
+{% block scripts %}
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             document.body.classList.add('loaded');
             document.getElementById('year').textContent = new Date().getFullYear();
         });
     </script>
-</body>
-</html>
+{% endblock %}

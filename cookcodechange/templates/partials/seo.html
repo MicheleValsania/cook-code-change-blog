@@ -1,0 +1,17 @@
+{% load static %}{% comment %}
+Tag SEO di una pagina. Uso nei template:
+  {% block seo %}{% include "partials/seo.html" with title="…" description="…" %}{% endblock %}
+Parametri facoltativi: og_type ("website" di default, "article" per i post), image (URL assoluto), noindex.
+{% endcomment %}
+    <title>{{ title|default:"Cook Code Change" }}</title>
+    {% if description %}<meta name="description" content="{{ description }}">{% endif %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    <meta name="robots" content="{% if noindex %}noindex, follow{% else %}index, follow{% endif %}">
+    <meta property="og:site_name" content="Cook Code Change">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:type" content="{{ og_type|default:'website' }}">
+    <meta property="og:title" content="{{ title|default:'Cook Code Change' }}">
+    {% if description %}<meta property="og:description" content="{{ description }}">{% endif %}
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:image" content="{% if image %}{{ image }}{% else %}{{ SITE_URL }}{% static 'portfolio/images/ravioli3.JPG' %}{% endif %}">
+    <meta name="twitter:card" content="summary_large_image">

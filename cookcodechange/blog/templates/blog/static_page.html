@@ -1,0 +1,24 @@
+{% extends "blog/base_blog.html" %}
+
+{% block seo %}{% include "partials/seo.html" with title=page.title|add:" – Michele Valsania" description=page_description %}{% endblock %}
+
+{% block header_class %}blog-header{% endblock %}
+
+{% block header_extra %}
+            <p class="tagline">{{ header_tagline }}</p>
+{% endblock %}
+
+{% block content %}
+    <main class="posts-layout">
+        <div class="main-content">
+            <section class="static-content">
+                <h1>{{ page.title }}</h1>
+                <p class="tagline">{{ page.subtitle }}</p>
+                <div class="content">
+                    {{ page.content|safe }}
+                </div>
+            </section>
+        </div>
+    </main>
+
+{% endblock %}

@@ -1,9 +1,7 @@
 import json
-from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from .models import Post, StaticPage
@@ -62,46 +60,6 @@ class PublicPagesTests(TestCase):
         self.assertNotContains(response, 'IGAA')
 
 
-@override_settings(INSTAGRAM_ACCESS_TOKEN='token-segreto')
-class InstagramFeedTests(TestCase):
-    def setUp(self):
-        cache.clear()
-
-    def _fake_response(self, payload):
-        response = mock.MagicMock()
-        response.__enter__.return_value = response
-        response.read.return_value = json.dumps(payload).encode()
-        return response
-
-    def test_feed_filters_and_hides_token(self):
-        payload = {'data': [
-            {'media_type': 'IMAGE', 'media_url': 'https://img/1.jpg', 'permalink': 'https://ig/1',
-             'caption': 'Ligne un\nLigne deux'},
-            {'media_type': 'VIDEO', 'media_url': 'https://img/2.mp4', 'permalink': 'https://ig/2'},
-        ]}
-        with mock.patch('blog.instagram.urlopen', return_value=self._fake_response(payload)) as urlopen:
-            response = self.client.get(reverse('instagram_feed'))
-            self.client.get(reverse('instagram_feed'))  # seconda chiamata: dalla cache
-        self.assertEqual(urlopen.call_count, 1)
-        data = response.json()
-        self.assertEqual(len(data['posts']), 1)
-        self.assertEqual(data['posts'][0]['caption'], 'Ligne un')
-        self.assertNotIn('token-segreto', response.content.decode())
-
-    def test_feed_error_returns_empty_list(self):
-        from urllib.error import URLError
-        with mock.patch('blog.instagram.urlopen', side_effect=URLError('down')):
-            response = self.client.get(reverse('instagram_feed'))
-        self.assertEqual(response.json(), {'posts': []})
-
-    @override_settings(INSTAGRAM_ACCESS_TOKEN='')
-    def test_feed_without_token(self):
-        with mock.patch('blog.instagram.urlopen') as urlopen:
-            response = self.client.get(reverse('instagram_feed'))
-        urlopen.assert_not_called()
-        self.assertEqual(response.json(), {'posts': []})
-
-
 class AdminSeoEndpointTests(TestCase):
     url = '/admin/blog/post/analyze-seo/'
 
@@ -130,7 +88,7 @@ class FrenchContentTests(TestCase):
 
     def test_category_page_has_title_and_archive(self):
         response = self.client.get(reverse('category_posts', args=['VENTRE']))
-        self.assertContains(response, '<h2>Le Ventre</h2>', html=True)
+        self.assertContains(response, '<h1 class="category-title">Le Ventre</h1>', html=True)
         self.assertContains(response, 'Gérer un restaurant')
 
     def test_unknown_category_is_404(self):
@@ -180,4 +138,36 @@ class MetaDescriptionUpdateTests(TestCase):
         post = Post.objects.create(title='Titre', content='<p>Un contenu</p>')
         response = self.client.get(f'/post/{post.pk}/')
         self.assertContains(response, '<meta property="og:description" content="Un contenu">', html=True)
-        self.assertContains(response, f'content="http://testserver/post/{post.pk}/"')
+        self.assertContains(response, f'<meta property="og:url" content="https://cookcodechange.com/post/{post.pk}/">', html=True)
+
+
+class PageStructureTests(TestCase):
+    """Regole SEO valide per tutte le pagine pubbliche."""
+
+    def setUp(self):
+        StaticPage.objects.create(page_type='CODEUR', title='Le Codeur', content='<p>x</p>')
+        StaticPage.objects.create(page_type='EXPLORATEUR', title="L'Explorateur", content='<p>x</p>')
+        self.post = Post.objects.create(title='Un article', content='<p>Contenu</p>', category='TETE')
+        self.urls = ['/', '/blog/', f'/post/{self.post.pk}/', '/category/TETE/',
+                     '/codeur/', '/explorateur/', '/chef/', '/chef/about/', '/chef/gallery/']
+
+    def test_one_h1_canonical_and_description(self):
+        for url in self.urls:
+            with self.subTest(url=url):
+                html = self.client.get(url).content.decode()
+                self.assertEqual(html.count('<h1'), 1, 'un solo <h1> per pagina')
+                self.assertIn(f'<link rel="canonical" href="https://cookcodechange.com{url}">', html)
+                self.assertIn('<meta name="description" content="', html)
+                self.assertIn('<meta property="og:title"', html)
+                self.assertEqual(html.count('<title>'), 1)
+
+    def test_no_instagram_left(self):
+        for url in self.urls:
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), 'instagram', status_code=200)
+
+    def test_post_has_article_og_type_and_image(self):
+        post = Post.objects.create(title='Avec image', content='<p>x</p>', image='posts/test.jpg')
+        response = self.client.get(f'/post/{post.pk}/')
+        self.assertContains(response, '<meta property="og:type" content="article">', html=True)
+        self.assertContains(response, 'content="https://cookcodechange.com/media/posts/test.jpg"')

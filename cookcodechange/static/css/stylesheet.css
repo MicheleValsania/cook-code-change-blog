@@ -17,12 +17,22 @@ body {
     text-align: center;
 }
 
-.header-content h1 {
+.header-content h1,
+.header-content .site-title {
     font-family: 'Amatic SC', sans-serif;
     font-size: 5rem;
     letter-spacing: 0.07em;
     margin: 0;
     text-shadow: 7px 5px 7px rgba(0, 0, 0, 0.6);
+}
+
+.header-content .site-title {
+    font-weight: bold;
+}
+
+/* Titolo delle pagine di rubrica (era un <h2>, ora è l'<h1> della pagina) */
+.category-main .category-title {
+    font-size: 1.5em;
 }
 
 .header-content .cook {
@@ -228,42 +238,6 @@ body {
 .references li {
     font-family: 'Nunito', sans-serif;
     font-size: 1rem;
-}
-
-.instagram-feed {
-    font-family: 'Dancing Script';
-    font-size: 1.5rem;
-    height: 400px;
-    background: rgb(250, 231, 189);
-    padding: 1rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-#instagram-container {
-    height: 350px;
-    position: relative;
-}
-
-.instagram-item {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    transition: opacity 1s ease-in-out;
-}
-
-.instagram-item.active {
-    opacity: 1;
-}
-
-.instagram-item img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 8px;
 }
 
 /* Responsive Design */

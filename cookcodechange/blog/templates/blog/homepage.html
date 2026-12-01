@@ -1,49 +1,21 @@
-{% load static %}
-{% load blog_filters %} 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Cache-Control" content="no-store">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cook Code Change</title>
-    <meta name="description" content="Cook Code Change, le blog de Michele Valsania : cuisine, code et changement.">
-    <meta name="keywords" content="cuisine, chef privé, programmation, Django, Provence, blog">
-    <link rel="stylesheet" href="{% static 'css/stylesheet.css' %}">
-    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Dancing+Script:wght@500&family=Nunito:wght@400;500;600;700&family=Source+Serif+Pro:wght@400;600&display=swap" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet"></head>
-    <link rel="icon" href="data:,">
-<body>
-    <header class="blog-header">
-        <div class="header-content">
+{% extends "blog/base_blog.html" %}
+
+{% block seo %}{% include "partials/seo.html" with title="Le blog – Cook Code Change" description="Le blog de Michele Valsania, chef privé à Grasse : cuisine, code et changement. Réflexions, lectures et expériences entre la cuisine et le développement web." %}{% endblock %}
+
+{% block header_class %}blog-header{% endblock %}
+
+{% block site_title %}
             <h1>
-                <span class="cook"><i class="fas fa-utensils"></i> Cook</span>
-                <span class="code"><i class="fas fa-code"></i> Code</span>
-                <span class="change"><i class="fas fa-sync-alt"></i> Change</span>
+                {% include "blog/partials/logo.html" %}
             </h1>
+{% endblock %}
+
+{% block header_extra %}
             <p class="tagline">Ce site est une aventure. Créé à partir de zéro, avec un peu de Django, une touche de HTML, et un soupçon de CSS.</p>
-            <p class="tagline">Il évolue, comme un plat qu'on ajuste à chaque dégustation. Merci de faire partie du voyage.</p>   
-        </div>
-    </header>
+            <p class="tagline">Il évolue, comme un plat qu'on ajuste à chaque dégustation. Merci de faire partie du voyage.</p>
+{% endblock %}
 
-    <nav class="main-menu">
-        <div class="menu-container">
-            <ul>
-                <li class="nav-dropdown">
-                    <a href="#">Articles <i class="fas fa-chevron-down"></i></a>
-                    <div class="nav-dropdown-content">
-                        <a href="{% url 'category_posts' 'VENTRE' %}"><i class="fas fa-utensils"></i> Le Ventre</a>
-                        <a href="{% url 'category_posts' 'TETE' %}"><i class="fas fa-brain"></i> La Tête</a>
-                        <a href="{% url 'category_posts' 'COEUR' %}"><i class="fas fa-heart"></i> Le Cœur</a>
-                    </div>
-                </li>
-                <li><a href="{% url 'portfolio:portfolio' %}">Cook</a></li>
-                <li><a href="{% url 'codeur' %}">Code</a></li>
-                <li><a href="{% url 'explorateur' %}">Change</a></li>
-            </ul>
-        </div>
-    </nav>
-
+{% block content %}
     <main class="posts-layout">
         <div class="main-content">
             <section class="posts-section">
@@ -96,72 +68,7 @@
                     {% endfor %}
                 </ul>
             </div>
-            
-
-            <div class="instagram-feed">
-                <h2>My Hidden Provence</h2>
-                <h3>Mon voyage avec l'IA</h3>
-                <div id="instagram-container">
-                    <div class="instagram-loading">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        Chargement des photos…
-                    </div>
-                </div>
-            </div>
         </aside>
-        </main>
+    </main>
 
-    <footer>
-        <p class="footer">&copy; {% now "Y" %} Cook Code Change. Conçu avec passion, entre cuisine et code.</p>
-    </footer>
-    <script>
-        // Il feed arriva dal server (/api/instagram/): nessun token nel browser.
-        async function fetchInstagramFeed() {
-            const container = document.getElementById('instagram-container');
-            if (!container) return;
-            try {
-                const response = await fetch('{% url "instagram_feed" %}');
-                const { posts } = await response.json();
-                container.innerHTML = '';
-                if (!posts.length) {
-                    container.closest('.instagram-feed').hidden = true;
-                    return;
-                }
-                posts.forEach((post, index) => {
-                    const item = document.createElement('div');
-                    item.className = 'instagram-item' + (index === 0 ? ' active' : '');
-                    const link = document.createElement('a');
-                    link.href = post.permalink;
-                    link.target = '_blank';
-                    link.rel = 'noopener';
-                    const img = document.createElement('img');
-                    img.src = post.media_url;
-                    img.alt = post.caption;
-                    img.loading = 'lazy';
-                    const caption = document.createElement('div');
-                    caption.className = 'caption';
-                    const text = document.createElement('p');
-                    text.textContent = post.caption;
-                    caption.appendChild(text);
-                    link.append(img, caption);
-                    item.appendChild(link);
-                    container.appendChild(item);
-                });
-                if (posts.length > 1) {
-                    let currentIndex = 0;
-                    const items = container.getElementsByClassName('instagram-item');
-                    setInterval(() => {
-                        items[currentIndex].classList.remove('active');
-                        currentIndex = (currentIndex + 1) % items.length;
-                        items[currentIndex].classList.add('active');
-                    }, 5000);
-                }
-            } catch (error) {
-                console.error('Error fetching Instagram feed:', error);
-                container.closest('.instagram-feed').hidden = true;
-            }
-        }
-        document.addEventListener('DOMContentLoaded', fetchInstagramFeed);
-    </script>
-</body>
-</html>
+{% endblock %}
