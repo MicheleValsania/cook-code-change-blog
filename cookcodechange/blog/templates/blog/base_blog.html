@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}
+Struttura comune delle pagine del blog: header, menu, footer.
+Blocchi utili nelle pagine:
+  header_class  — "blog-header internal-header" (default) o "blog-header"
+  site_title    — il logo; nella home è l'<h1>, altrove un <p>
+  header_extra  — righe sotto il logo
+  content       — il contenuto della pagina
+{% endcomment %}
+{% block head %}
+    <link rel="stylesheet" href="{% static 'css/stylesheet.css' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Dancing+Script:wght@500&family=Nunito:wght@400;500;600;700&family=Source+Serif+Pro:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    {% block blog_head %}{% endblock %}
+{% endblock %}
+
+{% block body %}
+    <header class="{% block header_class %}blog-header internal-header{% endblock %}">
+        <div class="header-content">
+            {% block site_title %}
+            <p class="site-title">
+                <a href="{% url 'home' %}" style="text-decoration: none; color: inherit;">
+                    {% include "blog/partials/logo.html" %}
+                </a>
+            </p>
+            {% endblock %}
+            {% block header_extra %}{% endblock %}
+        </div>
+    </header>
+
+    {% with current=request.resolver_match.url_name %}
+    <nav class="main-menu" aria-label="Navigation principale">
+        <div class="menu-container">
+            <ul>
+                <li><a href="{% url 'rubric_cook' %}"{% if current == 'rubric_cook' %} aria-current="page"{% endif %}>Cook</a></li>
+                <li><a href="{% url 'rubric_code' %}"{% if current == 'rubric_code' %} aria-current="page"{% endif %}>Code</a></li>
+                <li><a href="{% url 'rubric_change' %}"{% if current == 'rubric_change' %} aria-current="page"{% endif %}>Change</a></li>
+                <li><a href="{% url 'all_posts' %}"{% if current == 'all_posts' %} aria-current="page"{% endif %}>Articles</a></li>
+                <li><a href="{% url 'portfolio:portfolio' %}">Le chef</a></li>
+            </ul>
+        </div>
+    </nav>
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    <footer>
+        <p class="footer">&copy; {% now "Y" %} Michele Valsania · Cook Code Change. Conçu avec passion, entre cuisine et code.</p>
+    </footer>
+{% endblock %}

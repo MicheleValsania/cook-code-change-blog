@@ -31,7 +31,7 @@ class ResourceAdmin(admin.ModelAdmin):
 class PostAdmin(admin.ModelAdmin):
     list_display = ('title', 'get_category_display', 'get_tags_count', 'created_at', 'updated_at', 'seo_score', 'get_image_thumbnail')
     list_filter = ('category', 'tags', 'created_at')
-    search_fields = ('title', 'content')
+    search_fields = ('title', 'content', 'slug')
     filter_horizontal = ('tags',)
     readonly_fields = ('seo_score', 'created_at', 'updated_at', 'get_image_preview')
     ordering = ('-created_at',)
@@ -48,7 +48,7 @@ class PostAdmin(admin.ModelAdmin):
             )
         }),
         ('SEO', {
-            'fields': ('seo_title', 'meta_description', 'keywords', 'seo_score'),
+            'fields': ('slug', 'seo_title', 'meta_description', 'keywords', 'seo_score'),
             'classes': ('collapse',),
             'description': 'Ces champs sont générés automatiquement mais peuvent être modifiés manuellement.'
         }),

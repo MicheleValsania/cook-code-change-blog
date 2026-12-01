@@ -1,88 +1,117 @@
-# blog/views.py
-from django.http import Http404, JsonResponse
-from django.shortcuts import render, get_object_or_404
-from django.views.decorators.http import require_GET
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.text import Truncator
 
-from .instagram import get_instagram_posts
-from .models import Post, Tag, Resource, StaticPage
-import logging
+from .models import Post, Resource, StaticPage, Tag
 
-logger = logging.getLogger('django')
+# Rubriche: slug dell'URL → codice salvato nel database
+RUBRICS = {slug: code for code, slug in Post.CATEGORY_SLUGS.items()}
 
-def landing_page(request):
-    logger.debug('Accessing landing page')
-    return render(request, 'blog/landing_page.html')
+# Vecchi codici delle rubriche (fino al 2026), per i redirect
+OLD_CATEGORIES = {'VENTRE': 'cook', 'TETE': 'code', 'COEUR': 'change'}
 
-def homepage(request):
-    logger.debug('Accessing blog homepage')
-    # Retrieve recent posts and resources
-    posts = Post.objects.all().order_by('-created_at')[:3]
-    resources = Resource.objects.all()
-    logger.debug(f'Found {len(posts)} recent posts')
-    return render(request, 'blog/homepage.html', {
-        'posts': posts,
-        'resources': resources
+POSTS_PER_PAGE = 10
+
+
+def _page_text(page_type):
+    """Testo introduttivo modificabile dall'admin (StaticPage), o None."""
+    return StaticPage.objects.filter(page_type=page_type).first()
+
+
+def _description(page, fallback):
+    """Meta description ricavata dal testo introduttivo della pagina."""
+    if page:
+        text = Post(content=page.content).plain_text()
+        if text:
+            return Truncator(text).chars(158)
+    return fallback
+
+
+def home(request):
+    posts = list(Post.objects.all()[:7])
+    intro = _page_text('ACCUEIL')
+    rubrics = []
+    for code, label in Post.CATEGORY_CHOICES:
+        page = _page_text(code)
+        name, _, subtitle = label.partition(' — ')
+        rubrics.append({
+            'slug': Post.CATEGORY_SLUGS[code],
+            'name': name,
+            'subtitle': page.subtitle if page and page.subtitle else subtitle,
+            'count': Post.objects.filter(category=code).count(),
+        })
+    return render(request, 'blog/home.html', {
+        'intro': intro,
+        'featured': posts[0] if posts else None,
+        'recent_posts': posts[1:],
+        'rubrics': rubrics,
+        'projects': Resource.objects.all(),
+        'description': _description(
+            intro, "Les carnets de Michele Valsania, chef : restauration, IA et écriture "
+                   "numérique, parcours de changement, philosophie et littérature."),
     })
+
+
+def all_posts(request):
+    page = Paginator(Post.objects.all(), POSTS_PER_PAGE).get_page(request.GET.get('page'))
+    return render(request, 'blog/post_list.html', {
+        'title': 'Tous les articles',
+        'subtitle': 'Restauration, écriture numérique, parcours de changement',
+        'description': "Tous les articles de Cook Code Change, le blog de Michele Valsania : "
+                       "restauration, IA et écriture numérique, philosophie et littérature.",
+        'page_obj': page,
+        'posts': page.object_list,
+        # le pagine successive alla prima non vanno nell'indice di Google
+        'noindex': page.number > 1,
+    })
+
+
+def rubric(request, rubric_slug):
+    code = RUBRICS.get(rubric_slug)
+    if not code:
+        raise Http404('Rubrique inconnue')
+    page = _page_text(code)
+    name, _, subtitle = dict(Post.CATEGORY_CHOICES)[code].partition(' — ')
+    return render(request, 'blog/post_list.html', {
+        'title': page.title if page else name,
+        'subtitle': page.subtitle if page and page.subtitle else subtitle,
+        'intro': page,
+        'description': _description(page, f"{name} : {subtitle}. Les articles de Michele Valsania."),
+        'posts': Post.objects.filter(category=code),
+        'rubric_slug': rubric_slug,
+    })
+
 
 def posts_by_tag(request, tag_name):
-    logger.debug(f'Fetching posts for tag: {tag_name}')
     tag = get_object_or_404(Tag, name=tag_name)
-    posts = tag.posts.all().order_by('-created_at')
-    return render(request, 'blog/posts_by_tag.html', {
+    return render(request, 'blog/post_list.html', {
         'title': f'Articles : {tag.name}',
-        'posts': posts,
-        'archive': _archive(),
+        'description': f"Les articles de Cook Code Change sur le thème « {tag.name} ».",
+        'posts': tag.posts.all(),
     })
 
-def post_detail(request, pk):
-    logger.debug(f'Accessing post detail for pk: {pk}')
-    post = get_object_or_404(Post, pk=pk)
-    related_posts = Post.objects.filter(category=post.category).exclude(pk=pk).order_by('-created_at')[:3]
-    logger.debug(f'Found {len(related_posts)} related posts')
+
+def post_detail(request, slug):
+    post = get_object_or_404(Post, slug=slug)
+    same_rubric = Post.objects.filter(category=post.category).exclude(pk=post.pk)
     return render(request, 'blog/post_detail.html', {
         'post': post,
-        'related_posts': related_posts
+        'related_posts': same_rubric[:4],
+        # articolo precedente e successivo nella stessa rubrica (in ordine di data)
+        'previous_post': same_rubric.filter(created_at__lt=post.created_at).first(),
+        'next_post': same_rubric.filter(created_at__gt=post.created_at).order_by('created_at').first(),
     })
 
-CATEGORY_TITLES = {
-    'VENTRE': 'Le Ventre',
-    'TETE': 'La Tête',
-    'COEUR': 'Le Cœur',
-}
+
+# --- Redirect permanenti dai vecchi indirizzi -------------------------------
+
+def old_post_redirect(request, pk):
+    return redirect(get_object_or_404(Post, pk=pk), permanent=True)
 
 
-def category_posts(request, category):
-    logger.debug(f'Fetching posts for category: {category}')
-    if category not in CATEGORY_TITLES:
+def old_category_redirect(request, category):
+    slug = OLD_CATEGORIES.get(category) or Post.CATEGORY_SLUGS.get(category)
+    if not slug:
         raise Http404('Catégorie inconnue')
-    posts = Post.objects.filter(category=category).order_by('-created_at')
-    return render(request, 'blog/posts_by_tag.html', {
-        'title': CATEGORY_TITLES[category],
-        'posts': posts,
-        'archive': _archive(),
-    })
-
-
-def _archive(limit=20):
-    """Derniers articles du blog, pour la colonne « Archives »."""
-    return Post.objects.only('id', 'title', 'created_at').order_by('-created_at')[:limit]
-
-
-def codeur_page(request):
-    logger.debug('Accessing codeur page')
-    page = get_object_or_404(StaticPage, page_type='CODEUR')
-    return render(request, 'blog/codeur.html', {
-        'page': page,
-    })
-
-def explorateur_page(request):
-    logger.debug('Accessing explorateur page')
-    page = get_object_or_404(StaticPage, page_type='EXPLORATEUR')
-    return render(request, 'blog/explorateur.html', {
-        'page': page,
-    })
-
-
-@require_GET
-def instagram_feed(request):
-    return JsonResponse({'posts': get_instagram_posts()})
+    return redirect(f'rubric_{slug}', permanent=True)

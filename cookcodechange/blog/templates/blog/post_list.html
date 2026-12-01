@@ -1,0 +1,32 @@
+{% extends "blog/base_blog.html" %}
+
+{% block seo %}{% include "partials/seo.html" with title=title|add:" – Cook Code Change" description=description noindex=noindex %}{% endblock %}
+
+{% block content %}
+<main class="list-page">
+    <header class="list-header{% if rubric_slug %} list-header--{{ rubric_slug }}{% endif %}">
+        <h1 class="list-header__title">{{ title }}</h1>
+        {% if subtitle %}<p class="list-header__subtitle">{{ subtitle }}</p>{% endif %}
+        {% if intro %}<div class="list-header__intro">{{ intro.content|safe }}</div>{% endif %}
+        {% if rubric_slug == "cook" %}
+        <p class="list-header__link"><a href="{% url 'portfolio:portfolio' %}">Découvrir le parcours et les créations du chef <span aria-hidden="true">→</span></a></p>
+        {% endif %}
+    </header>
+
+    <div class="card-list">
+        {% for post in posts %}
+            {% include "blog/partials/post_card.html" with post=post %}
+        {% empty %}
+            <p class="empty">Aucun article pour le moment.</p>
+        {% endfor %}
+    </div>
+
+    {% if page_obj and page_obj.has_other_pages %}
+    <nav class="pagination" aria-label="Pages">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" rel="prev">← Plus récents</a>{% endif %}
+        <span>Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" rel="next">Plus anciens →</a>{% endif %}
+    </nav>
+    {% endif %}
+</main>
+{% endblock %}

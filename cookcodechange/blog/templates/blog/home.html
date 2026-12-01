@@ -1,0 +1,91 @@
+{% extends "blog/base_blog.html" %}
+{% load static %}
+
+{% block seo %}{% include "partials/seo.html" with title="Cook Code Change – Les carnets de Michele Valsania, chef" description=description %}{% endblock %}
+
+{% block blog_head %}
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Cook Code Change",
+      "url": "{{ SITE_URL }}/",
+      "inLanguage": "fr-FR",
+      "author": {"@type": "Person", "name": "Michele Valsania", "jobTitle": "Chef", "url": "{{ SITE_URL }}{% url 'portfolio:portfolio' %}"}
+    }
+    </script>
+{% endblock %}
+
+{% block header_class %}blog-header{% endblock %}
+
+{% block site_title %}
+            <h1>
+                {% include "blog/partials/logo.html" %}
+            </h1>
+{% endblock %}
+
+{% block header_extra %}
+            <p class="tagline">{% if intro and intro.subtitle %}{{ intro.subtitle }}{% else %}Les carnets de Michele Valsania, chef{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+<main class="home">
+    {% if intro %}
+    <section class="home-intro">
+        {{ intro.content|safe }}
+    </section>
+    {% endif %}
+
+    {% if featured %}
+    <section class="home-featured" aria-labelledby="titre-une">
+        <h2 id="titre-une" class="section-title">À la une</h2>
+        {% include "blog/partials/post_card.html" with post=featured is_featured=True heading="h3" %}
+    </section>
+    {% endif %}
+
+    {% if recent_posts %}
+    <section aria-labelledby="titre-recents">
+        <h2 id="titre-recents" class="section-title">Derniers articles</h2>
+        <div class="card-grid">
+            {% for post in recent_posts %}
+                {% include "blog/partials/post_card.html" with post=post heading="h3" %}
+            {% endfor %}
+        </div>
+        <p class="see-all"><a href="{% url 'all_posts' %}">Tous les articles <span aria-hidden="true">→</span></a></p>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="titre-rubriques">
+        <h2 id="titre-rubriques" class="section-title">Les rubriques</h2>
+        <div class="rubric-grid">
+            {% for rubric in rubrics %}
+            <a class="rubric-card rubric-card--{{ rubric.slug }}" href="{% url 'rubric_'|add:rubric.slug %}">
+                <span class="rubric-card__name">{{ rubric.name }}</span>
+                <span class="rubric-card__subtitle">{{ rubric.subtitle }}</span>
+                <span class="rubric-card__count">{{ rubric.count }} article{{ rubric.count|pluralize }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="home-bottom{% if not projects %} home-bottom--single{% endif %}">
+        {% if projects %}
+        <div class="home-projects" aria-labelledby="titre-projets">
+            <h2 id="titre-projets" class="section-title">Mes projets</h2>
+            <ul>
+                {% for project in projects %}
+                <li><a href="{{ project.url }}" rel="noopener">{{ project.title }}</a>{% if project.description %} — {{ project.description }}{% endif %}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        <a class="chef-card" href="{% url 'portfolio:portfolio' %}">
+            <img src="{% static 'portfolio/images/ravioli3.JPG' %}" alt="" loading="lazy">
+            <span class="chef-card__text">
+                <span class="chef-card__kicker">Le chef</span>
+                <span class="chef-card__title">Parcours, créations et cuisine italo-provençale</span>
+            </span>
+        </a>
+    </section>
+</main>
+{% endblock %}
