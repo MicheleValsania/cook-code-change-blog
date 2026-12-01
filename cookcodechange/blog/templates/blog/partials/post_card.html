@@ -1,0 +1,19 @@
+{% comment %}Scheda di un articolo. Parametri: post, heading ("h2" di default, "h3" nelle griglie), is_featured (bool){% endcomment %}
+<article class="post-card{% if is_featured %} post-card--featured{% endif %}">
+    {% if post.cover_url %}
+    <a href="{{ post.get_absolute_url }}" class="post-card__cover" tabindex="-1" aria-hidden="true">
+        <img src="{{ post.cover_url }}" alt="" loading="lazy">
+    </a>
+    {% endif %}
+    <div class="post-card__body">
+        <p class="post-card__meta">
+            <a href="{{ post.rubric_url }}" class="rubric-label rubric-label--{{ post.category_slug }}">{{ post.category_name }}</a>
+            <span>{{ post.created_at|date:"j F Y" }} · {{ post.reading_time }} min de lecture</span>
+        </p>
+        {% if heading == "h3" %}<h3 class="post-card__title">{% else %}<h2 class="post-card__title">{% endif %}
+            <a href="{{ post.get_absolute_url }}">{{ post.title }}</a>
+        {% if heading == "h3" %}</h3>{% else %}</h2>{% endif %}
+        {% if post.meta_description %}<p class="post-card__excerpt">{{ post.meta_description }}</p>{% endif %}
+        <a href="{{ post.get_absolute_url }}" class="post-card__more">Lire l'article <span aria-hidden="true">→</span></a>
+    </div>
+</article>

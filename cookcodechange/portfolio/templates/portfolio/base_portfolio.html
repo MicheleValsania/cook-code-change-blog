@@ -46,7 +46,7 @@ La voce attiva del menu si ricava dall'URL corrente.
 {% with current=request.resolver_match.url_name %}
     <nav class="navbar navbar-expand-lg fixed-top" aria-label="Navigation principale">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center" href="{% url 'landing' %}">
+            <a class="navbar-brand d-flex align-items-center" href="{% url 'home' %}">
                 <img src="{% static 'portfolio/images/avatar.png' %}" alt="Chef Michele Valsania">
                 <span class="ms-2" style="font-family: 'Amatic SC', sans-serif;">
                     <span style="color: #b87333;">Cook</span>
@@ -71,7 +71,7 @@ La voce attiva del menu si ricava dall'URL corrente.
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'homepage' %}"><i class="fas fa-blog me-1"></i>Le Blog</a>
+                        <a class="nav-link" href="{% url 'home' %}"><i class="fas fa-book-open me-1"></i>Les carnets</a>
                     </li>
                 </ul>
             </div>

@@ -1,32 +1,58 @@
 {% extends "blog/base_blog.html" %}
 
-{% block seo %}{% firstof post.seo_title post.title as page_title %}{% include "partials/seo.html" with title=page_title|add:" – Cook Code Change" description=post.meta_description og_type="article" image=post_image_url %}{% endblock %}
+{% block seo %}{% firstof post.seo_title post.title as page_title %}{% include "partials/seo.html" with title=page_title|add:" – Cook Code Change" description=post.meta_description og_type="article" image=post.cover_absolute_url %}{% endblock %}
+
+{% block blog_head %}
+    <meta property="article:published_time" content="{{ post.created_at|date:'c' }}">
+    <meta property="article:modified_time" content="{{ post.updated_at|date:'c' }}">
+    <meta property="article:section" content="{{ post.category_name }}">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "{{ post.title|escapejs }}",
+      "description": "{{ post.meta_description|escapejs }}",
+      {% if post.cover_absolute_url %}"image": "{{ post.cover_absolute_url }}",{% endif %}
+      "datePublished": "{{ post.created_at|date:'c' }}",
+      "dateModified": "{{ post.updated_at|date:'c' }}",
+      "inLanguage": "fr-FR",
+      "articleSection": "{{ post.category_name }}",
+      "mainEntityOfPage": "{{ canonical_url }}",
+      "author": {"@type": "Person", "name": "Michele Valsania", "url": "{{ SITE_URL }}{% url 'portfolio:portfolio' %}"},
+      "publisher": {"@type": "Person", "name": "Michele Valsania"}
+    }
+    </script>
+{% endblock %}
 
 {% block content %}
     <main class="posts-layout">
-        <!-- Riquadro principale -->
-        <section class="wide-post">
-            <h1>{{ post.title }}</h1>
-            <p>{{ post.created_at|date:"j F Y" }}</p>
+        <article class="wide-post article">
+            <header class="article__header">
+                <p class="post-card__meta">
+                    <a href="{{ post.rubric_url }}" class="rubric-label rubric-label--{{ post.category_slug }}">{{ post.category_name }}</a>
+                    <span><time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:"j F Y" }}</time> · {{ post.reading_time }} min de lecture</span>
+                </p>
+                <h1>{{ post.title }}</h1>
+            </header>
             <div class="content">{{ post.content|safe }}</div>
-        </section>
-        
-        <!-- Colonna laterale -->
+
+            {% if previous_post or next_post %}
+            <nav class="article-nav" aria-label="Autres articles de la rubrique">
+                {% if previous_post %}<a href="{{ previous_post.get_absolute_url }}" rel="prev"><span>← Article précédent</span>{{ previous_post.title }}</a>{% else %}<span></span>{% endif %}
+                {% if next_post %}<a href="{{ next_post.get_absolute_url }}" rel="next" class="article-nav__next"><span>Article suivant →</span>{{ next_post.title }}</a>{% endif %}
+            </nav>
+            {% endif %}
+        </article>
+
         <aside class="post-sidebar">
             <div class="related-posts">
-                <h3>Dans la même rubrique</h3>
+                <h2 class="related-posts__title">Dans la rubrique <a href="{{ post.rubric_url }}">{{ post.category_name }}</a></h2>
                 <ul class="post-list">
-                    {% if related_posts %}
-                        {% for post in related_posts %}
-                            <li class="post-list-item">
-                                <a href="{% url 'post_detail' post.id %}">
-                                    {{ post.title }}
-                                </a>
-                            </li>
-                        {% endfor %}
-                    {% else %}
+                    {% for related in related_posts %}
+                        <li class="post-list-item"><a href="{{ related.get_absolute_url }}">{{ related.title }}</a></li>
+                    {% empty %}
                         <li class="post-list-item">Aucun autre article dans cette rubrique</li>
-                    {% endif %}
+                    {% endfor %}
                 </ul>
             </div>
         </aside>

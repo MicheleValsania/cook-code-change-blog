@@ -4,8 +4,8 @@
 Struttura comune delle pagine del blog: header, menu, footer.
 Blocchi utili nelle pagine:
   header_class  — "blog-header internal-header" (default) o "blog-header"
-  site_title    — il logo; nella home del blog è l'<h1>, altrove un <p>
-  header_extra  — righe sotto il logo (taglines)
+  site_title    — il logo; nella home è l'<h1>, altrove un <p>
+  header_extra  — righe sotto il logo
   content       — il contenuto della pagina
 {% endcomment %}
 {% block head %}
@@ -21,7 +21,7 @@ Blocchi utili nelle pagine:
         <div class="header-content">
             {% block site_title %}
             <p class="site-title">
-                <a href="{% url 'landing' %}" style="text-decoration: none; color: inherit;">
+                <a href="{% url 'home' %}" style="text-decoration: none; color: inherit;">
                     {% include "blog/partials/logo.html" %}
                 </a>
             </p>
@@ -30,24 +30,19 @@ Blocchi utili nelle pagine:
         </div>
     </header>
 
+    {% with current=request.resolver_match.url_name %}
     <nav class="main-menu" aria-label="Navigation principale">
         <div class="menu-container">
             <ul>
-                <li class="nav-dropdown">
-                    <a href="{% url 'homepage' %}">Articles <i class="fas fa-chevron-down"></i></a>
-                    <div class="nav-dropdown-content">
-                        <a href="{% url 'homepage' %}"><i class="fas fa-book-open"></i> Tous les articles</a>
-                        <a href="{% url 'category_posts' 'VENTRE' %}"><i class="fas fa-utensils"></i> Le Ventre</a>
-                        <a href="{% url 'category_posts' 'TETE' %}"><i class="fas fa-brain"></i> La Tête</a>
-                        <a href="{% url 'category_posts' 'COEUR' %}"><i class="fas fa-heart"></i> Le Cœur</a>
-                    </div>
-                </li>
-                <li><a href="{% url 'portfolio:portfolio' %}">Cook</a></li>
-                <li><a href="{% url 'codeur' %}">Code</a></li>
-                <li><a href="{% url 'explorateur' %}">Change</a></li>
+                <li><a href="{% url 'rubric_cook' %}"{% if current == 'rubric_cook' %} aria-current="page"{% endif %}>Cook</a></li>
+                <li><a href="{% url 'rubric_code' %}"{% if current == 'rubric_code' %} aria-current="page"{% endif %}>Code</a></li>
+                <li><a href="{% url 'rubric_change' %}"{% if current == 'rubric_change' %} aria-current="page"{% endif %}>Change</a></li>
+                <li><a href="{% url 'all_posts' %}"{% if current == 'all_posts' %} aria-current="page"{% endif %}>Articles</a></li>
+                <li><a href="{% url 'portfolio:portfolio' %}">Le chef</a></li>
             </ul>
         </div>
     </nav>
+    {% endwith %}
 
     {% block content %}{% endblock %}
 

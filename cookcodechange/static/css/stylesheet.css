@@ -30,10 +30,7 @@ body {
     font-weight: bold;
 }
 
-/* Titolo delle pagine di rubrica (era un <h2>, ora è l'<h1> della pagina) */
-.category-main .category-title {
-    font-size: 1.5em;
-}
+
 
 .header-content .cook {
     color: #b87333;
@@ -276,54 +273,13 @@ body {
     background-color: #f8f8f8;
 }
 
-.category-layout {
-    max-width: 1200px;
-    margin: 2rem auto;
-    padding: 0 1rem;
-    display: grid;
-    grid-template-columns: 250px 1fr;
-    gap: 2rem;
-}
 
-.category-sidebar {
-    background: white;
-    padding: 1.5rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
 
-.archive-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
 
-.archive-list li {
-    margin-bottom: 1rem;
-    border-bottom: 1px solid #eee;
-    padding-bottom: 1rem;
-}
 
-.archive-list li:last-child {
-    border-bottom: none;
-}
 
-.post-card {
-    background: white;
-    padding: 1.5rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    margin-bottom: 2rem;
-}
 
-.post-date {
-    color: #666;
-    font-size: 0.9rem;
-}
 
-.post-excerpt {
-    margin: 1rem 0;
-}
 
 .tagline {
     font-family: 'Source Serif Pro', serif;
@@ -473,4 +429,439 @@ body {
     width: 100%;
     height: 20px;  /* Crea un'area cliccabile tra il link e il dropdown */
     background: transparent;
+}
+
+/* =====================================================================
+   Nuova struttura (2026): home, rubriche, schede articolo
+   ===================================================================== */
+:root {
+    --copper: #b87333;
+    --ink: #292929;
+    --muted: #6b6b6b;
+    --paper: #faf7f2;
+    --cook: #b87333;
+    --code: #4f6d7a;
+    --change: #7a5c8a;
+}
+
+.main-menu a[aria-current="page"] {
+    color: #f0c9a0;
+}
+
+.home, .list-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1rem 1.25rem 3rem;
+}
+
+.home > section {
+    margin-top: 3rem;
+}
+
+.home-intro {
+    max-width: 46rem;
+    margin: 2.5rem auto 0;
+    text-align: center;
+    font-size: 1.25rem;
+    color: var(--muted);
+}
+
+.section-title {
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid #e6e0d8;
+    padding-bottom: 0.5rem;
+    margin: 0 0 1.5rem;
+}
+
+/* Scheda articolo */
+.post-card {
+    display: flex;
+    flex-direction: column;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.post-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.07);
+}
+
+.post-card__cover {
+    display: block;
+    aspect-ratio: 16 / 10;
+    background: var(--paper);
+    overflow: hidden;
+}
+
+.post-card__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.post-card__body {
+    padding: 1.25rem 1.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.post-card__meta {
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.8rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin: 0 0 0.6rem;
+    line-height: 1.4;
+}
+
+.rubric-label {
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: white;
+    background: var(--cook);
+    border-radius: 999px;
+    padding: 0.15rem 0.65rem;
+}
+
+.wide-post p.post-card__meta {
+    font-family: 'Nunito', sans-serif;
+    margin: 0 0 0.6rem;
+    line-height: 1.4;
+}
+
+.wide-post p a.rubric-label {
+    color: white;
+    background-image: none;
+}
+
+.rubric-label--code { background: var(--code); }
+.rubric-label--change,
+.wide-post p a.rubric-label--change { background: var(--change); }
+.wide-post p a.rubric-label--code { background: var(--code); }
+.wide-post p a.rubric-label--cook { background: var(--cook); }
+
+.post-card__title {
+    font-family: 'Source Serif Pro', serif;
+    font-size: 1.35rem;
+    line-height: 1.3;
+    font-weight: 600;
+    margin: 0 0 0.6rem;
+}
+
+.post-card__title a {
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.post-card__title a:hover {
+    color: var(--copper);
+}
+
+.post-card__excerpt {
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #4a4a4a;
+    margin: 0 0 1rem;
+}
+
+.post-card__more {
+    margin-top: auto;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--copper);
+    text-decoration: none;
+}
+
+/* Articolo in evidenza: immagine a sinistra, testo a destra */
+.post-card--featured {
+    flex-direction: row;
+}
+
+.post-card--featured .post-card__cover {
+    flex: 0 0 52%;
+    aspect-ratio: auto;
+    min-height: 320px;
+}
+
+.post-card--featured .post-card__body {
+    padding: 2rem 2.25rem;
+    justify-content: center;
+}
+
+.post-card--featured .post-card__title {
+    font-size: 2rem;
+}
+
+.post-card--featured .post-card__excerpt {
+    font-size: 1.1rem;
+}
+
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.75rem;
+}
+
+.card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.75rem;
+}
+
+.see-all {
+    text-align: right;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    margin: 1.5rem 0 0;
+}
+
+.see-all a {
+    color: var(--copper);
+    text-decoration: none;
+}
+
+/* Rubriche in home */
+.rubric-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
+}
+
+.rubric-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.5rem 1.75rem;
+    border-radius: 10px;
+    text-decoration: none;
+    color: white;
+    background: var(--cook);
+    transition: transform 0.2s ease;
+}
+
+.rubric-card:hover { transform: translateY(-2px); }
+.rubric-card--code { background: var(--code); }
+.rubric-card--change { background: var(--change); }
+
+.rubric-card__name {
+    font-family: 'Amatic SC', sans-serif;
+    font-size: 3rem;
+    line-height: 1;
+}
+
+.rubric-card__subtitle {
+    font-size: 1.05rem;
+    line-height: 1.4;
+}
+
+.rubric-card__count {
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.8rem;
+    opacity: 0.85;
+    margin-top: 0.5rem;
+}
+
+/* Progetti e vetrina chef */
+.home-bottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.75rem;
+    align-items: stretch;
+}
+
+.home-bottom--single {
+    grid-template-columns: 1fr;
+}
+
+.home-projects ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-family: 'Nunito', sans-serif;
+    font-size: 1rem;
+}
+
+.home-projects li {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #eee;
+}
+
+.home-projects a {
+    color: var(--copper);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.chef-card {
+    position: relative;
+    display: block;
+    min-height: 220px;
+    border-radius: 10px;
+    overflow: hidden;
+    color: white;
+    text-decoration: none;
+}
+
+.chef-card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.chef-card__text {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 1.5rem 1.75rem;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+    display: flex;
+    flex-direction: column;
+}
+
+.chef-card__kicker {
+    font-family: 'Amatic SC', sans-serif;
+    font-size: 2.4rem;
+    line-height: 1;
+}
+
+.chef-card__title {
+    font-size: 1.1rem;
+}
+
+/* Intestazione delle pagine elenco (rubriche, archivio) */
+.list-header {
+    max-width: 46rem;
+    margin: 2.5rem auto 2.5rem;
+    text-align: center;
+}
+
+.list-header__title {
+    font-family: 'Amatic SC', sans-serif;
+    font-size: 4rem;
+    line-height: 1;
+    margin: 0;
+    color: var(--ink);
+}
+
+.list-header--cook .list-header__title { color: var(--cook); }
+.list-header--code .list-header__title { color: var(--code); }
+.list-header--change .list-header__title { color: var(--change); }
+
+.list-header__subtitle {
+    font-family: 'Dancing Script', cursive;
+    font-size: 1.8rem;
+    color: var(--muted);
+    margin: 0.25rem 0 1rem;
+}
+
+.list-header__intro {
+    color: #4a4a4a;
+}
+
+.list-header__link a {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    color: var(--copper);
+    text-decoration: none;
+}
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    margin-top: 2.5rem;
+    font-family: 'Nunito', sans-serif;
+}
+
+.pagination a {
+    color: var(--copper);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+/* Pagina articolo */
+.article__header h1 {
+    font-family: 'Source Serif Pro', serif;
+    font-size: 2.6rem;
+    line-height: 1.2;
+    margin: 0.25rem 0 1.5rem;
+    color: var(--ink);
+}
+
+.related-posts__title {
+    font-family: 'Nunito', sans-serif;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+}
+
+.related-posts__title a {
+    color: var(--copper);
+    text-decoration: none;
+}
+
+.article-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin: 3rem 0 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #eee;
+    font-family: 'Nunito', sans-serif;
+}
+
+.article-nav a {
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.article-nav a span {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--copper);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.25rem;
+}
+
+.article-nav__next {
+    text-align: right;
+}
+
+.article .content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+@media (max-width: 800px) {
+    .post-card--featured { flex-direction: column; }
+    .post-card--featured .post-card__cover { min-height: 220px; }
+    .post-card--featured .post-card__title { font-size: 1.6rem; }
+    .rubric-grid, .home-bottom { grid-template-columns: 1fr; }
+    .header-content h1, .header-content .site-title { font-size: 3.2rem; }
+    .main-menu ul { gap: 0.25rem; flex-wrap: wrap; }
+    .main-menu a { font-size: 1rem; padding: 0.4rem 0.6rem; }
+    .list-header__title { font-size: 3rem; }
+    .article__header h1 { font-size: 1.9rem; }
 }

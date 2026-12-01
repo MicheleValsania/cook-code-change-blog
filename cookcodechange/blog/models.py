@@ -1,8 +1,13 @@
 import html
 import logging
+import math
+import re
 
+from django.conf import settings
 from django.db import models
+from django.urls import reverse
 from django.utils.html import strip_tags
+from django.utils.text import slugify
 from django.utils import timezone
 from django_ckeditor_5.fields import CKEditor5Field
 
@@ -16,17 +21,25 @@ class Tag(models.Model):
 
 class Post(models.Model):
 
+    COOK, CODE, CHANGE = 'COOK', 'CODE', 'CHANGE'
     CATEGORY_CHOICES = [
-        ('VENTRE', 'Ventre'),
-        ('TETE', 'Tête'),
-        ('COEUR', 'Coeur'),
+        (COOK, 'Cook — La restauration'),
+        (CODE, 'Code — IA et écriture numérique'),
+        (CHANGE, 'Change — Parcours, philosophie et littérature'),
     ]
+    # Rubrica → indirizzo della sua pagina (/cook/, /code/, /change/)
+    CATEGORY_SLUGS = {COOK: 'cook', CODE: 'code', CHANGE: 'change'}
+
     title = models.CharField(max_length=200)  # Titolo del post
+    slug = models.SlugField(
+        max_length=220, unique=True, blank=True,
+        help_text="Indirizzo dell'articolo (/blog/<slug>/). Generato dal titolo se vuoto. "
+                  "Non cambiarlo dopo la pubblicazione: i link esistenti si romperebbero.")
     content = CKEditor5Field('Content', config_name='default')  # Contenuto del post
     created_at = models.DateTimeField(default=timezone.now)  # Data di creazione
     updated_at = models.DateTimeField(auto_now=True)  # Data di aggiornamento
     tags = models.ManyToManyField(Tag, related_name='posts', blank=True)  # Relazione con i tag
-    category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default='VENTRE')
+    category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default=COOK)
     image = models.ImageField(upload_to='posts/', null=True, blank=True)
     objects = models.Manager()
     # Campi SEO
@@ -40,6 +53,48 @@ class Post(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    def get_absolute_url(self):
+        return reverse('post_detail', args=[self.slug])
+
+    @property
+    def category_slug(self):
+        return self.CATEGORY_SLUGS.get(self.category, 'cook')
+
+    @property
+    def rubric_url(self):
+        return reverse(f'rubric_{self.category_slug}')
+
+    @property
+    def category_name(self):
+        """Nome breve della rubrica: Cook, Code o Change."""
+        return self.get_category_display().split(' — ')[0]
+
+    @property
+    def cover_url(self):
+        """Immagine di copertina: il campo image, altrimenti la prima immagine del testo."""
+        if self.image:
+            return self.image.url
+        match = re.search(r'<img[^>]+src="([^"]+)"', self.content or '')
+        return match.group(1) if match else ''
+
+    @property
+    def cover_absolute_url(self):
+        url = self.cover_url
+        return url if not url or url.startswith('http') else settings.SITE_URL + url
+
+    @property
+    def reading_time(self):
+        """Minuti di lettura stimati (200 parole al minuto)."""
+        return max(1, math.ceil(len(self.plain_text().split()) / 200))
+
+    def _unique_slug(self):
+        # « L'Escargot » → l-escargot (e non lescargot)
+        base = slugify(re.sub(r"[’']", '-', self.title))[:200].strip('-') or 'article'
+        slug, n = base, 2
+        while Post.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+            slug, n = f'{base}-{n}', n + 1
+        return slug
 
     def plain_text(self):
         """Testo del contenuto senza HTML né entità (&nbsp;, &eacute;...)."""
@@ -63,6 +118,8 @@ class Post(models.Model):
         return self.meta_description == self._auto_meta_description(previous.plain_text())
 
     def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = self._unique_slug()
         text = self.plain_text()
 
         if not self.meta_description or self._meta_description_is_auto():
@@ -101,18 +158,30 @@ class Post(models.Model):
 
 
 class Resource(models.Model):
+    """I progetti mostrati in home (« Mes projets »)."""
     title = models.CharField(max_length=100)
     url = models.URLField()
     description = models.TextField(blank=True)
-    objects = models.Manager() 
+    objects = models.Manager()
+
     def __str__(self) -> str:
         return self.title
 
+    class Meta:
+        verbose_name = "Projet"
+        verbose_name_plural = "Mes projets"
+
 
 class StaticPage(models.Model):
+    """Testi introduttivi modificabili dall'admin: home e pagine delle rubriche."""
     PAGE_CHOICES = [
-        ('CODEUR', 'Le Codeur'),
-        ('EXPLORATEUR', 'L\'Explorateur'),
+        ('ACCUEIL', 'Accueil (présentation)'),
+        ('COOK', 'Rubrique Cook'),
+        ('CODE', 'Rubrique Code'),
+        ('CHANGE', 'Rubrique Change'),
+        # vecchie pagine, non più pubblicate: restano solo come archivio
+        ('CODEUR', 'Archive — ancienne page « Le Codeur »'),
+        ('EXPLORATEUR', "Archive — ancienne page « L'Explorateur »"),
     ]
     
     title = models.CharField(max_length=200)

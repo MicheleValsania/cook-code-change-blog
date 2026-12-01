@@ -1,7 +1,7 @@
 import json
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Post, StaticPage
@@ -45,17 +45,16 @@ class PostSeoTests(TestCase):
 
 class PublicPagesTests(TestCase):
     def setUp(self):
-        StaticPage.objects.create(page_type='CODEUR', title='Le Codeur', content='<p>x</p>')
-        StaticPage.objects.create(page_type='EXPLORATEUR', title="L'Explorateur", content='<p>x</p>')
         self.post = Post.objects.create(title='Un article', content='<p>Contenu</p>')
 
     def test_pages_respond(self):
-        for url in ['/', '/blog/', '/codeur/', '/explorateur/', f'/post/{self.post.pk}/', '/chef/']:
+        for url in ['/', '/blog/', '/cook/', '/code/', '/change/', self.post.get_absolute_url(),
+                    '/chef/', '/chef/about/', '/chef/gallery/', '/robots.txt', '/sitemap.xml']:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_blog_page_contains_no_token(self):
-        response = self.client.get('/blog/')
+        response = self.client.get('/')
         self.assertNotContains(response, 'access_token')
         self.assertNotContains(response, 'IGAA')
 
@@ -84,32 +83,98 @@ class AdminSeoEndpointTests(TestCase):
 
 class FrenchContentTests(TestCase):
     def setUp(self):
-        self.post = Post.objects.create(title='Gérer un restaurant', content='<p>Texte</p>', category='VENTRE')
+        self.post = Post.objects.create(title='Gérer un restaurant', content='<p>Texte</p>', category='COOK')
 
-    def test_category_page_has_title_and_archive(self):
-        response = self.client.get(reverse('category_posts', args=['VENTRE']))
-        self.assertContains(response, '<h1 class="category-title">Le Ventre</h1>', html=True)
+    def test_rubric_page_lists_its_posts(self):
+        response = self.client.get('/cook/')
         self.assertContains(response, 'Gérer un restaurant')
-
-    def test_unknown_category_is_404(self):
-        self.assertEqual(self.client.get('/category/Cook/').status_code, 404)
+        self.assertNotContains(self.client.get('/code/'), 'Gérer un restaurant')
 
     def test_dates_and_labels_in_french(self):
         Post.objects.filter(pk=self.post.pk).update(created_at='2025-07-21T10:00:00Z')
-        response = self.client.get('/blog/')
+        response = self.client.get('/')
         self.assertContains(response, '21 juillet 2025')
-        self.assertContains(response, 'Lire la suite')
+        self.assertContains(response, "Lire l'article")
         self.assertNotContains(response, 'Read More')
 
     def test_no_english_leftovers(self):
-        StaticPage.objects.create(page_type='CODEUR', title='Le Codeur', content='<p>x</p>')
-        for url in ['/blog/', f'/post/{self.post.pk}/', '/codeur/', '/chef/', '/chef/about/', '/chef/gallery/']:
+        for url in ['/', '/blog/', '/cook/', self.post.get_absolute_url(), '/chef/', '/chef/about/', '/chef/gallery/']:
             with self.subTest(url=url):
                 response = self.client.get(url)
-                if response.status_code == 404:
-                    continue
                 for text in ['Read More', 'Designed with', 'About me', 'More from', 'Il tuo browser', '&copy; 2024']:
                     self.assertNotContains(response, text)
+
+
+class SlugAndRedirectTests(TestCase):
+    def test_slug_from_title(self):
+        post = Post.objects.create(title="Le Restaurant de l'Amour Retrouvé", content='<p>x</p>')
+        self.assertEqual(post.slug, 'le-restaurant-de-l-amour-retrouve')
+        self.assertEqual(post.get_absolute_url(), '/blog/le-restaurant-de-l-amour-retrouve/')
+
+    def test_duplicate_titles_get_unique_slugs(self):
+        a = Post.objects.create(title='Saisir le Vide', content='<p>x</p>')
+        b = Post.objects.create(title='Saisir le Vide', content='<p>x</p>')
+        self.assertEqual((a.slug, b.slug), ('saisir-le-vide', 'saisir-le-vide-2'))
+
+    def test_slug_does_not_change_when_title_changes(self):
+        post = Post.objects.create(title='Premier titre', content='<p>x</p>')
+        post.title = 'Nouveau titre'
+        post.save()
+        self.assertEqual(post.slug, 'premier-titre')
+
+    def test_old_urls_redirect_permanently(self):
+        post = Post.objects.create(title='Un article', content='<p>x</p>', category='CODE')
+        cases = {
+            f'/post/{post.pk}/': post.get_absolute_url(),
+            '/category/VENTRE/': '/cook/',
+            '/category/TETE/': '/code/',
+            '/category/COEUR/': '/change/',
+            '/codeur/': '/code/',
+            '/explorateur/': '/change/',
+        }
+        for old, new in cases.items():
+            with self.subTest(old=old):
+                response = self.client.get(old)
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(response['Location'], new)
+
+    def test_unknown_things_are_404(self):
+        for url in ['/post/9999/', '/category/AUTRE/', '/blog/n-existe-pas/']:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class CoverAndSitemapTests(TestCase):
+    def test_cover_is_first_image_of_content(self):
+        post = Post.objects.create(title='Avec image', content='<figure><img src="/media/chef.png"></figure><p>x</p>')
+        self.assertEqual(post.cover_url, '/media/chef.png')
+        self.assertEqual(post.cover_absolute_url, 'https://cookcodechange.com/media/chef.png')
+        self.assertContains(self.client.get('/'), 'src="/media/chef.png"')
+
+    @override_settings(ALLOWED_HOSTS=['www.cookcodechange.com'])
+    def test_sitemap_uses_official_domain_and_slugs(self):
+        post = Post.objects.create(title='Mon article', content='<p>x</p>')
+        xml = self.client.get('/sitemap.xml', HTTP_HOST='www.cookcodechange.com').content.decode()
+        self.assertIn('<loc>https://cookcodechange.com/blog/mon-article/</loc>', xml)
+        self.assertIn('<loc>https://cookcodechange.com/cook/</loc>', xml)
+        self.assertNotIn('www.cookcodechange', xml)
+
+    def test_robots_points_to_sitemap(self):
+        body = self.client.get('/robots.txt').content.decode()
+        self.assertIn('Sitemap: https://cookcodechange.com/sitemap.xml', body)
+        self.assertIn('Disallow: /admin/', body)
+
+    def test_article_has_structured_data(self):
+        post = Post.objects.create(title='Mon article', content='<p>x</p>', meta_description='Résumé')
+        response = self.client.get(post.get_absolute_url())
+        self.assertContains(response, '"@type": "BlogPosting"')
+        self.assertContains(response, '"headline": "Mon article"')
+
+    def test_archive_pagination_noindex_after_first_page(self):
+        for i in range(12):
+            Post.objects.create(title=f'Article {i}', content='<p>x</p>')
+        self.assertContains(self.client.get('/blog/'), 'index, follow')
+        self.assertContains(self.client.get('/blog/?page=2'), 'noindex, follow')
 
 
 class MetaDescriptionUpdateTests(TestCase):
@@ -136,20 +201,18 @@ class MetaDescriptionUpdateTests(TestCase):
 
     def test_open_graph_tags(self):
         post = Post.objects.create(title='Titre', content='<p>Un contenu</p>')
-        response = self.client.get(f'/post/{post.pk}/')
+        response = self.client.get(post.get_absolute_url())
         self.assertContains(response, '<meta property="og:description" content="Un contenu">', html=True)
-        self.assertContains(response, f'<meta property="og:url" content="https://cookcodechange.com/post/{post.pk}/">', html=True)
+        self.assertContains(response, f'<meta property="og:url" content="https://cookcodechange.com{post.get_absolute_url()}">', html=True)
 
 
 class PageStructureTests(TestCase):
     """Regole SEO valide per tutte le pagine pubbliche."""
 
     def setUp(self):
-        StaticPage.objects.create(page_type='CODEUR', title='Le Codeur', content='<p>x</p>')
-        StaticPage.objects.create(page_type='EXPLORATEUR', title="L'Explorateur", content='<p>x</p>')
-        self.post = Post.objects.create(title='Un article', content='<p>Contenu</p>', category='TETE')
-        self.urls = ['/', '/blog/', f'/post/{self.post.pk}/', '/category/TETE/',
-                     '/codeur/', '/explorateur/', '/chef/', '/chef/about/', '/chef/gallery/']
+        self.post = Post.objects.create(title='Un article', content='<p>Contenu</p>', category='CODE')
+        self.urls = ['/', '/blog/', self.post.get_absolute_url(), '/cook/', '/code/', '/change/',
+                     '/chef/', '/chef/about/', '/chef/gallery/']
 
     def test_one_h1_canonical_and_description(self):
         for url in self.urls:
@@ -168,6 +231,6 @@ class PageStructureTests(TestCase):
 
     def test_post_has_article_og_type_and_image(self):
         post = Post.objects.create(title='Avec image', content='<p>x</p>', image='posts/test.jpg')
-        response = self.client.get(f'/post/{post.pk}/')
+        response = self.client.get(post.get_absolute_url())
         self.assertContains(response, '<meta property="og:type" content="article">', html=True)
         self.assertContains(response, 'content="https://cookcodechange.com/media/posts/test.jpg"')
