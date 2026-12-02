@@ -20,7 +20,7 @@
 
 {% block site_title %}
             <h1>
-                {% include "blog/partials/logo.html" %}
+                <a href="{% url 'home' %}" aria-current="page" style="text-decoration: none; color: inherit;">{% include "blog/partials/logo.html" %}</a>
             </h1>
 {% endblock %}
 
