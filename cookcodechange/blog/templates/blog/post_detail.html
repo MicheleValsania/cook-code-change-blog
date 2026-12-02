@@ -25,7 +25,7 @@
 {% endblock %}
 
 {% block content %}
-    <main class="posts-layout">
+    <main id="main-content" class="posts-layout">
         <article class="wide-post article">
             <header class="article__header">
                 <p class="post-card__meta">
@@ -33,6 +33,7 @@
                     <span><time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:"j F Y" }}</time> · {{ post.reading_time }} min de lecture</span>
                 </p>
                 <h1>{{ post.title }}</h1>
+                <p class="article-byline">Par Michele Valsania</p>
             </header>
             <div class="content">{{ post.content|safe }}</div>
 
@@ -44,7 +45,7 @@
             {% endif %}
         </article>
 
-        <aside class="post-sidebar">
+        <section class="post-sidebar" aria-label="Articles associés">
             <div class="related-posts">
                 <h2 class="related-posts__title">Dans la rubrique <a href="{{ post.rubric_url }}">{{ post.category_name }}</a></h2>
                 <ul class="post-list">
@@ -55,6 +56,6 @@
                     {% endfor %}
                 </ul>
             </div>
-        </aside>
+        </section>
     </main>
 {% endblock %}
