@@ -1,5 +1,7 @@
 """Standalone MCP resource server; requires an OAuth authorization server."""
 import os
+import asyncio
+import jwt
 from urllib.parse import urlparse
 
 import httpx
@@ -19,35 +21,32 @@ def https_env(name):
 
 RESOURCE = https_env("EDITORIAL_MCP_RESOURCE")
 ISSUER = https_env("EDITORIAL_OAUTH_ISSUER")
-INTROSPECTION = https_env("EDITORIAL_OAUTH_INTROSPECTION")
+JWKS = jwt.PyJWKClient(ISSUER.rstrip("/") + "/.well-known/jwks.json", timeout=5)
 API = https_env("EDITORIAL_API_BASE").rstrip("/")
 API_TOKEN = os.environ["CHEFSIDE_EDITORIAL_READ_TOKEN"]
-CLIENT_ID = os.environ["EDITORIAL_INTROSPECTION_CLIENT_ID"]
-CLIENT_SECRET = os.environ["EDITORIAL_INTROSPECTION_CLIENT_SECRET"]
+CLIENT_ID = os.environ["EDITORIAL_OAUTH_CLIENT_ID"]
+OWNER_SUB = os.environ["EDITORIAL_OAUTH_OWNER_SUB"]
 SCOPE = "editorial:read"
 
 
 class Verifier(TokenVerifier):
     async def verify_token(self, token: str) -> AccessToken | None:
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                response = await client.post(
-                    INTROSPECTION, data={"token": token},
-                    auth=(CLIENT_ID, CLIENT_SECRET),
-                )
-                response.raise_for_status()
-                claims = response.json()
-            audience = claims.get("aud", [])
-            if isinstance(audience, str):
-                audience = [audience]
+            key = await asyncio.to_thread(JWKS.get_signing_key_from_jwt, token)
+            claims = jwt.decode(token, key.key, algorithms=["RS256"],
+                                audience=RESOURCE, issuer=ISSUER,
+                                options={"require": ["exp", "iat", "iss", "aud", "sub"]})
             scopes = claims.get("scope", "").split()
-            if (claims.get("active") is not True or RESOURCE not in audience
-                    or SCOPE not in scopes or claims.get("iss") != ISSUER
-                    or not claims.get("client_id")):
+            permissions = claims.get("permissions", [])
+            if (claims.get("sub") != OWNER_SUB
+                    or claims.get("azp") != CLIENT_ID
+                    or SCOPE not in scopes
+                    or not isinstance(permissions, list)
+                    or SCOPE not in permissions):
                 return None
-            return AccessToken(token=token, client_id=claims["client_id"],
-                               scopes=scopes, expires_at=claims.get("exp"))
-        except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+            return AccessToken(token=token, client_id=CLIENT_ID,
+                               scopes=scopes, expires_at=claims["exp"])
+        except (jwt.PyJWTError, ValueError, TypeError, AttributeError, OSError):
             return None
 
 
