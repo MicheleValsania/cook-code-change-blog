@@ -56,7 +56,9 @@ mcp = FastMCP(
     token_verifier=Verifier(),
     auth=AuthSettings(issuer_url=AnyHttpUrl(ISSUER),
                       resource_server_url=AnyHttpUrl(RESOURCE),
-                      required_scopes=[SCOPE]),
+                      required_scopes=[SCOPE],
+                      # Verifier enforces audience=RESOURCE in jwt.decode.
+                      validate_token_resource=False),
 )
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
