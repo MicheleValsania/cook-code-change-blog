@@ -48,7 +48,12 @@ Règles :
 - toute modification est réversible (list_versions, restore_version) ;
 - le contenu est du HTML simple (p, h2, h3, strong, i, ul/ol, blockquote, figure/img) ;
 - impossible de téléverser des images : réutiliser seulement des URL d'images déjà présentes ;
-- lire l'article (get_post) avant de le modifier et ne changer que ce qui est demandé.
+- lire le contenu juste avant de le modifier (get_post, list_pages, list_projects) et passer
+  son version_id en expected_version_id : si Michele l'a modifié entre-temps, la modification
+  est refusée ; il faut alors relire, jamais réécrire à partir d'une ancienne copie ;
+- partir toujours du texte actuel et ne changer que ce qui est demandé ;
+- contenu visible sur le site (article publié, page, projet) : montrer d'abord à Michele
+  la modification (avant / après), attendre son accord, puis seulement confirm_live=true.
 """
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -56,6 +61,12 @@ CREATE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHi
 EDIT = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 
 Reason = Annotated[str, Field(description="Raison courte de la modification (apparaît dans l'historique).")]
+ExpectedVersion = Annotated[Optional[int], Field(
+    description="version_id lu juste avant (get_post, list_pages, list_projects). "
+                "Refus si le contenu a changé depuis.")]
+ConfirmLive = Annotated[bool, Field(
+    description="Obligatoire pour un contenu visible sur le site. Seulement après l'accord explicite "
+                "de Michele sur la modification montrée (avant / après).")]
 Category = Literal['COOK', 'CODE', 'CHANGE']
 Kind = Literal['post', 'page', 'project']
 
@@ -143,24 +154,29 @@ async def create_draft(title: str, content_html: str, category: Category, reason
 
 
 @mcp.tool(annotations=EDIT)
-async def update_post(post_id: int, reason: Reason, title: Optional[str] = None,
+async def update_post(post_id: int, reason: Reason, expected_version_id: ExpectedVersion,
+                      confirm_live: ConfirmLive = False, title: Optional[str] = None,
                       content_html: Optional[str] = None, category: Optional[Category] = None,
                       seo_title: Optional[str] = None, meta_description: Optional[str] = None,
                       keywords: Optional[str] = None, tags: Optional[list[str]] = None) -> dict:
     """Modifie un article (seuls les champs fournis changent). Ne change jamais le statut ni la date
-    de publication. Si l'article est publié, la modification est visible tout de suite : l'ancienne
-    version reste dans l'historique."""
-    return await call(tools.update_post, post_id, reason, title=title, content_html=content_html,
+    de publication. Article publié : visible tout de suite, donc confirm_live=true seulement après
+    l'accord de Michele. content_html remplace tout le texte : partir de la version lue juste avant."""
+    return await call(tools.update_post, post_id, reason, expected_version_id,
+                      confirm_live=confirm_live, title=title, content_html=content_html,
                       category=category, seo_title=seo_title, meta_description=meta_description,
                       keywords=keywords, tags=tags)
 
 
 @mcp.tool(annotations=EDIT)
 async def update_page(page_type: Literal['ACCUEIL', 'COOK', 'CODE', 'CHANGE'], reason: Reason,
+                      expected_version_id: ExpectedVersion, confirm_live: ConfirmLive = False,
                       title: Optional[str] = None, subtitle: Optional[str] = None,
                       content_html: Optional[str] = None) -> dict:
-    """Modifie le texte d'introduction de l'accueil ou d'une rubrique (visible tout de suite)."""
-    return await call(tools.update_page, page_type, reason, title=title, subtitle=subtitle,
+    """Modifie le texte d'introduction de l'accueil ou d'une rubrique (visible tout de suite :
+    confirm_live=true seulement après l'accord de Michele)."""
+    return await call(tools.update_page, page_type, reason, expected_version_id,
+                      confirm_live=confirm_live, title=title, subtitle=subtitle,
                       content_html=content_html)
 
 
@@ -171,17 +187,23 @@ async def create_project(title: str, url: str, reason: Reason, description: str 
 
 
 @mcp.tool(annotations=EDIT)
-async def update_project(project_id: int, reason: Reason, title: Optional[str] = None,
+async def update_project(project_id: int, reason: Reason, expected_version_id: ExpectedVersion,
+                         confirm_live: ConfirmLive = False, title: Optional[str] = None,
                          url: Optional[str] = None, description: Optional[str] = None) -> dict:
-    """Modifie un projet de « Mes projets ». La suppression se fait seulement dans l'admin."""
-    return await call(tools.update_project, project_id, reason, title=title, url=url,
-                      description=description)
+    """Modifie un projet de « Mes projets » (visible tout de suite : confirm_live=true seulement
+    après l'accord de Michele). La suppression se fait seulement dans l'admin."""
+    return await call(tools.update_project, project_id, reason, expected_version_id,
+                      confirm_live=confirm_live, title=title, url=url, description=description)
 
 
 @mcp.tool(annotations=EDIT)
-async def restore_version(kind: Kind, object_id: int, version_id: int, reason: Reason) -> dict:
-    """Rétablit une version passée. Pour un article, le statut et la date de publication actuels sont conservés."""
-    return await call(tools.restore_version, kind, object_id, version_id, reason)
+async def restore_version(kind: Kind, object_id: int, version_id: int, reason: Reason,
+                          expected_version_id: ExpectedVersion,
+                          confirm_live: ConfirmLive = False) -> dict:
+    """Rétablit une version passée. Pour un article, le statut et la date de publication actuels
+    sont conservés. Contenu visible sur le site : confirm_live=true seulement après accord."""
+    return await call(tools.restore_version, kind, object_id, version_id, reason,
+                      expected_version_id, confirm_live=confirm_live)
 
 
 # ------------------------------------------------------------------ autenticazione

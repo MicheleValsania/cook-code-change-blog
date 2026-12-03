@@ -6,7 +6,12 @@ Regole (decise il 3/12/2026):
 - le modifiche ai contenuti esistenti sono ammesse, ma ognuna entra nella
   cronologia (django-simple-history) con autore « claude » e motivo, quindi è
   ripristinabile dall'admin;
-- l'HTML in arrivo viene ripulito (niente script, iframe, eventi, javascript:).
+- l'HTML in arrivo viene ripulito (niente script, iframe, eventi, javascript:);
+- ogni modifica deve indicare la versione letta (expected_version_id): se nel
+  frattempo il contenuto è cambiato (per esempio Michele ha lavorato nell'admin)
+  la modifica viene rifiutata invece di sovrascrivere il suo lavoro;
+- per i contenuti visibili sul sito (articoli pubblicati, pagine, progetti)
+  serve confirm_live=True, da usare solo dopo l'approvazione di Michele.
 """
 import logging
 
@@ -62,19 +67,22 @@ def post_summary(post):
 
 
 def post_detail(post):
-    return {**post_summary(post), "is_public": post.is_public, "content_html": post.content,
+    return {**post_summary(post), "version_id": current_version(post),
+            "is_public": post.is_public, "content_html": post.content,
             "seo_title": post.seo_title, "keywords": post.keywords,
             "tags": list(post.tags.order_by("name").values_list("name", flat=True))}
 
 
 def page_detail(page):
-    return {"id": page.pk, "page_type": page.page_type, "title": page.title,
+    return {"id": page.pk, "version_id": current_version(page),
+            "page_type": page.page_type, "title": page.title,
             "subtitle": page.subtitle, "content": page.content,
             "updated_at": page.updated_at.isoformat()}
 
 
 def project_detail(project):
-    return {"id": project.pk, "title": project.title, "url": project.url,
+    return {"id": project.pk, "version_id": current_version(project),
+            "title": project.title, "url": project.url,
             "description": project.description}
 
 
@@ -129,7 +137,7 @@ def get_version(kind, object_id, version_id):
     data = serializer(version.instance) if kind != 'post' else {
         **post_summary(version.instance), "content_html": version.content,
         "seo_title": version.seo_title, "keywords": version.keywords}
-    return {"version_id": version.history_id, "date": version.history_date.isoformat(), **data}
+    return {**data, "version_id": version.history_id, "date": version.history_date.isoformat()}
 
 
 # ---------------------------------------------------------------- scrittura
@@ -149,9 +157,11 @@ def create_draft(title, content_html, category, reason, tags=None,
 
 
 @transaction.atomic
-def update_post(post_id, reason, title=None, content_html=None, category=None,
-                seo_title=None, meta_description=None, keywords=None, tags=None):
+def update_post(post_id, reason, expected_version_id, confirm_live=False, title=None,
+                content_html=None, category=None, seo_title=None, meta_description=None,
+                keywords=None, tags=None):
     post = _get(Post, post_id, lock=True)
+    _guard(post, expected_version_id, confirm_live, live=post.status == Post.PUBLISHED)
     changes = {'title': title, 'seo_title': seo_title,
                'meta_description': meta_description, 'keywords': keywords}
     for field, value in changes.items():
@@ -169,11 +179,13 @@ def update_post(post_id, reason, title=None, content_html=None, category=None,
 
 
 @transaction.atomic
-def update_page(page_type, reason, title=None, subtitle=None, content_html=None):
+def update_page(page_type, reason, expected_version_id, confirm_live=False, title=None,
+                subtitle=None, content_html=None):
     page_type = _choice(page_type, [(p, p) for p in PUBLIC_PAGE_TYPES], 'page_type')
     page = StaticPage.objects.select_for_update().filter(page_type=page_type).first()
     if page is None:
         raise EditorialError(f"La page {page_type} n'existe pas encore : créez-la dans l'admin.")
+    _guard(page, expected_version_id, confirm_live, live=True)
     if title is not None:
         page.title = title
     if subtitle is not None:
@@ -194,8 +206,10 @@ def create_project(title, url, reason, description=''):
 
 
 @transaction.atomic
-def update_project(project_id, reason, title=None, url=None, description=None):
+def update_project(project_id, reason, expected_version_id, confirm_live=False, title=None,
+                   url=None, description=None):
     project = _get(Resource, project_id, lock=True)
+    _guard(project, expected_version_id, confirm_live, live=True)
     for field, value in {'title': title, 'url': url, 'description': description}.items():
         if value is not None:
             setattr(project, field, value)
@@ -205,9 +219,11 @@ def update_project(project_id, reason, title=None, url=None, description=None):
 
 
 @transaction.atomic
-def restore_version(kind, object_id, version_id, reason):
+def restore_version(kind, object_id, version_id, reason, expected_version_id, confirm_live=False):
     """Rimette il contenuto di una versione. Per un articolo, stato e data di pubblicazione restano quelli attuali."""
     current = _get(_model(kind), object_id, lock=True)
+    live = current.status == Post.PUBLISHED if kind == 'post' else True
+    _guard(current, expected_version_id, confirm_live, live=live)
     version = current.history.filter(history_id=version_id).first()
     if version is None:
         raise EditorialError(f"Version {version_id} introuvable pour cet objet.")
@@ -230,6 +246,28 @@ def assistant_user():
         user.set_unusable_password()
         user.save(update_fields=['password'])
     return user
+
+
+def current_version(obj):
+    """Identificativo dell'ultima versione nella cronologia (None se non ce n'è)."""
+    latest = obj.history.order_by('-history_id').values_list('history_id', flat=True).first()
+    return latest
+
+
+def _guard(obj, expected_version_id, confirm_live, live):
+    current = current_version(obj)
+    if expected_version_id != current:
+        last = obj.history.order_by('-history_id').first()
+        who = last.history_user.get_username() if last and last.history_user else 'inconnu'
+        when = last.history_date.strftime('%d/%m/%Y %H:%M') if last else '?'
+        raise EditorialError(
+            f"Contenu modifié depuis votre lecture (version {current}, par {who} le {when} UTC ; "
+            f"vous aviez lu la version {expected_version_id}). Relisez-le avant de le modifier, "
+            f"pour ne pas écraser ce travail.")
+    if live and not confirm_live:
+        raise EditorialError(
+            "Contenu visible sur le site : montrez d'abord la modification à Michele "
+            "(avant / après) et relancez avec confirm_live=true seulement après son accord.")
 
 
 def _save(obj, reason):
