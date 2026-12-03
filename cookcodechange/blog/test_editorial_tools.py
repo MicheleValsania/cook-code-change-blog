@@ -105,6 +105,10 @@ class McpServerTests(TransactionTestCase):
         with TestClient(build_app(self.TOKEN)) as client:
             self.assertEqual(self.rpc(client, 'tools/list', token=None).status_code, 401)
             self.assertEqual(self.rpc(client, 'tools/list', token='y' * 40).status_code, 401)
+            # token senza « Bearer » o con spazi: accettato
+            raw = dict(self.HEADERS, Authorization=f'  {self.TOKEN} ')
+            body = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}})
+            self.assertEqual(client.post('/mcp', headers=raw, content=body).status_code, 200)
 
             init = self.rpc(client, 'initialize', {
                 'protocolVersion': '2025-06-18', 'capabilities': {},
