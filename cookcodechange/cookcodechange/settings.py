@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'django.contrib.sitemaps',
     'blog',
     'django_ckeditor_5',
+    'simple_history',  # cronologia delle modifiche (Post, pagine, progetti)
     'portfolio', 
 ]
 
@@ -75,6 +76,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # registra chi ha fatto ogni modifica nella cronologia
+    'simple_history.middleware.HistoryRequestMiddleware',
 ]
 
 ROOT_URLCONF = 'cookcodechange.urls'

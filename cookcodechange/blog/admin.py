@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.urls import path
 from django.utils.html import format_html
 from django.views.decorators.http import require_POST
+from simple_history.admin import SimpleHistoryAdmin
 from .models import Post, Tag, Resource, StaticPage
 import json
 
@@ -18,7 +19,7 @@ class TagAdmin(admin.ModelAdmin):
     get_posts_count.short_description = 'Posts'
 
 @admin.register(Resource)
-class ResourceAdmin(admin.ModelAdmin):
+class ResourceAdmin(SimpleHistoryAdmin):
     list_display = ('title', 'get_url_link', 'description')
     search_fields = ('title', 'description')
     list_per_page = 20
@@ -28,7 +29,9 @@ class ResourceAdmin(admin.ModelAdmin):
     get_url_link.short_description = 'URL'
 
 @admin.register(Post)
-class PostAdmin(admin.ModelAdmin):
+class PostAdmin(SimpleHistoryAdmin):
+    # « Historique » : liste des versions, champs modifiés, restauration
+    history_list_display = ('status',)
     list_display = ('title', 'status', 'get_category_display', 'published_at', 'updated_at', 'seo_score', 'get_image_thumbnail')
     list_filter = ('status', 'category', 'tags', 'published_at')
     actions = ['publish', 'unpublish']
@@ -76,7 +79,12 @@ class PostAdmin(admin.ModelAdmin):
 
     @admin.action(description='Repasser en brouillon')
     def unpublish(self, request, queryset):
-        count = queryset.filter(status=Post.PUBLISHED).update(status=Post.DRAFT)
+        # save() un par un (et non update()) : chaque changement entre dans l'historique
+        count = 0
+        for post in queryset.filter(status=Post.PUBLISHED):
+            post.status = Post.DRAFT
+            post.save()
+            count += 1
         self.message_user(request, f'{count} article(s) repassé(s) en brouillon.')
 
     def get_category_display(self, obj):
@@ -126,7 +134,7 @@ class PostAdmin(admin.ModelAdmin):
         })
 
 @admin.register(StaticPage)
-class StaticPageAdmin(admin.ModelAdmin):
+class StaticPageAdmin(SimpleHistoryAdmin):
     list_display = ('get_page_type_display', 'title', 'updated_at')
     readonly_fields = ('updated_at',)
     fieldsets = (
@@ -140,15 +148,6 @@ class StaticPageAdmin(admin.ModelAdmin):
             )
         }),
     )
-
-    def has_add_permission(self, request):
-        # Controlla se esistono già tutte le pagine statiche
-        existing_count = StaticPage.objects.count()
-        return existing_count < len(StaticPage.PAGE_CHOICES)
-
-    def has_delete_permission(self, request, obj=None):
-        # Impedisce l'eliminazione delle pagine statiche
-        return False
 
     def has_add_permission(self, request):
         # Controlla se esistono già tutte le pagine statiche

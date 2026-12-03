@@ -294,3 +294,53 @@ class DraftTests(TestCase):
         self.client.force_login(staff)
         response = self.client.get('/admin/blog/post/add/')
         self.assertContains(response, '<option value="DRAFT" selected>Brouillon</option>', html=True)
+
+
+class HistoryTests(TestCase):
+    """Ogni modifica conserva la versione precedente, ripristinabile dall'admin."""
+
+    def setUp(self):
+        self.chef = get_user_model().objects.create_superuser('chef', 'c@c.fr', 'pass')
+        self.client.force_login(self.chef)
+        self.post = Post.objects.create(status=Post.PUBLISHED, title='Article',
+                                        content='<p>Version originale</p>', category='COOK')
+
+    def test_each_save_keeps_a_version(self):
+        self.post.content = '<p>Version abîmée</p>'
+        self.post.save()
+        versions = self.post.history.order_by('history_date')
+        self.assertEqual(versions.count(), 2)
+        self.assertIn('originale', versions.first().content)
+
+    def test_restore_previous_version(self):
+        self.post.content = '<p>Version abîmée</p>'
+        self.post.save()
+        self.post.history.order_by('history_date').first().instance.save()
+        self.post.refresh_from_db()
+        self.assertIn('originale', self.post.content)
+        self.assertEqual(self.post.history.count(), 3)  # le retour en arrière est aussi tracé
+
+    def test_unpublish_action_is_recorded(self):
+        self.client.post(reverse('admin:blog_post_changelist'),
+                         {'action': 'unpublish', '_selected_action': [self.post.pk]})
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.status, Post.DRAFT)
+        self.assertEqual(self.post.history.latest().status, Post.DRAFT)
+
+    def test_admin_history_pages(self):
+        self.post.content = '<p>Version abîmée</p>'
+        self.post.save()
+        old = self.post.history.order_by('history_date').first()
+        history_url = reverse('admin:blog_post_history', args=[self.post.pk])
+        self.assertEqual(self.client.get(history_url).status_code, 200)
+        restore_url = reverse('admin:blog_post_simple_history', args=[self.post.pk, old.history_id])
+        response = self.client.get(restore_url)
+        self.assertContains(response, 'Version originale')
+
+    def test_static_pages_are_versioned(self):
+        page = StaticPage.objects.get(page_type='COOK')  # créée par les migrations
+        before = page.history.count()
+        page.content = '<p>b</p>'
+        page.save()
+        self.assertEqual(page.history.count(), before + 1)
+        self.assertGreaterEqual(before, 1)  # état initial photographié par la migration 0016

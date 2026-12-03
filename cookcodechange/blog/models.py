@@ -10,6 +10,7 @@ from django.utils.html import strip_tags
 from django.utils.text import slugify
 from django.utils import timezone
 from django_ckeditor_5.fields import CKEditor5Field
+from simple_history.models import HistoricalRecords
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,6 @@ class Post(models.Model):
     tags = models.ManyToManyField(Tag, related_name='posts', blank=True)  # Relazione con i tag
     category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default=COOK)
     image = models.ImageField(upload_to='posts/', null=True, blank=True)
-    objects = models.Manager()
     # Campi SEO
     seo_title = models.CharField(max_length=60, blank=True, help_text="Titolo ottimizzato per i motori di ricerca (max 60 caratteri)")
     meta_description = models.CharField(max_length=160, blank=True, help_text="Descrizione che apparirà nei risultati di ricerca (max 160 caratteri)")
@@ -71,6 +71,8 @@ class Post(models.Model):
 
     objects = models.Manager()
     published = PublishedManager()
+    # Cronologia: ogni salvataggio conserva una copia completa (admin → « Historique »)
+    history = HistoricalRecords()
 
     class Meta:
         ordering = ['-created_at']
@@ -196,6 +198,7 @@ class Resource(models.Model):
     url = models.URLField()
     description = models.TextField(blank=True)
     objects = models.Manager()
+    history = HistoricalRecords()
 
     def __str__(self) -> str:
         return self.title
@@ -222,7 +225,8 @@ class StaticPage(models.Model):
     content = CKEditor5Field('Content', config_name='default')
     page_type = models.CharField(max_length=20, choices=PAGE_CHOICES, unique=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+    history = HistoricalRecords()
+
     def __str__(self):
         return f"{self.get_page_type_display()}"
 
