@@ -187,17 +187,32 @@ async def restore_version(kind: Kind, object_id: int, version_id: int, reason: R
 # ------------------------------------------------------------------ autenticazione
 
 class BearerAuth:
-    """Middleware ASGI: senza il token giusto, 401 prima di toccare l'MCP."""
+    """Middleware ASGI: senza il token giusto, 401 prima di toccare l'MCP.
+
+    Accetta « Bearer <token> » oppure il token da solo, ignorando gli spazi
+    ai bordi (errori frequenti nel copia-incolla). Il log spiega il motivo
+    del rifiuto senza mai scrivere il token.
+    """
 
     def __init__(self, app, token):
         self.app = app
-        self.expected = ('Bearer ' + token).encode()
+        self.expected = token.encode()
+
+    def check(self, header):
+        value = header.decode('latin-1').strip()
+        if not value:
+            return 'header Authorization assente'
+        if value[:7].lower() == 'bearer ':
+            value = value[7:].strip()
+        if secrets.compare_digest(value.encode('latin-1', 'replace'), self.expected):
+            return None
+        return f'token diverso (ricevuti {len(value)} caratteri, attesi {len(self.expected)})'
 
     async def __call__(self, scope, receive, send):
         if scope['type'] == 'http':
-            supplied = dict(scope.get('headers') or []).get(b'authorization', b'')
-            if not secrets.compare_digest(supplied, self.expected):
-                logger.warning('MCP: richiesta rifiutata (token assente o errato)')
+            problem = self.check(dict(scope.get('headers') or []).get(b'authorization', b''))
+            if problem:
+                logger.warning('MCP: richiesta rifiutata: %s', problem)
                 await send({'type': 'http.response.start', 'status': 401, 'headers': [
                     (b'content-type', b'application/json'), (b'www-authenticate', b'Bearer'),
                     (b'cache-control', b'no-store')]})
