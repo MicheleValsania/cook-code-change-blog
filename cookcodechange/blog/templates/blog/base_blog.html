@@ -41,11 +41,36 @@ Blocchi utili nelle pagine:
                 <li><a href="{% url 'rubric_code' %}"{% if current == 'rubric_code' %} aria-current="page"{% endif %}>Code</a></li>
                 <li><a href="{% url 'rubric_change' %}"{% if current == 'rubric_change' %} aria-current="page"{% endif %}>Change</a></li>
                 <li><a href="{% url 'all_posts' %}"{% if current == 'all_posts' %} aria-current="page"{% endif %}>Articles</a></li>
-                <li><a href="{% url 'portfolio:portfolio' %}">Le chef</a></li>
+                <li>
+                    {# <details> : fonctionne au clic, au clavier et au toucher, même sans JavaScript #}
+                    <details class="menu-about">
+                        <summary{% if current == 'about_developpeur' or current == 'about_explorateur' %} class="is-current"{% endif %}>Mes casquettes</summary>
+                        <ul>
+                            <li><a href="{% url 'portfolio:portfolio' %}">Le cuisinier</a></li>
+                            <li><a href="{% url 'about_developpeur' %}"{% if current == 'about_developpeur' %} aria-current="page"{% endif %}>Le développeur</a></li>
+                            <li><a href="{% url 'about_explorateur' %}"{% if current == 'about_explorateur' %} aria-current="page"{% endif %}>L'explorateur</a></li>
+                        </ul>
+                    </details>
+                </li>
             </ul>
         </div>
     </nav>
     {% endwith %}
+    <script>
+        // Ferme le menu « Mes casquettes » avec Échap ou un clic à l'extérieur
+        (function () {
+            var menu = document.querySelector('.menu-about');
+            document.addEventListener('click', function (e) {
+                if (!menu.contains(e.target)) menu.open = false;
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && menu.open) {
+                    menu.open = false;
+                    menu.querySelector('summary').focus();
+                }
+            });
+        })();
+    </script>
 
     {% block content %}{% endblock %}
 

@@ -49,9 +49,19 @@ class PublicPagesTests(TestCase):
 
     def test_pages_respond(self):
         for url in ['/', '/blog/', '/cook/', '/code/', '/change/', self.post.get_absolute_url(),
+                    '/le-developpeur/', '/l-explorateur/',
                     '/chef/', '/chef/about/', '/chef/gallery/', '/robots.txt', '/sitemap.xml']:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_about_menu_links_to_the_three_pages(self):
+        response = self.client.get('/')
+        self.assertContains(response, 'Mes casquettes')
+        for url in ['/chef/', '/le-developpeur/', '/l-explorateur/']:
+            self.assertContains(response, f'<li><a href="{url}"')
+
+    def test_home_does_not_show_the_intro_text(self):
+        self.assertNotContains(self.client.get('/'), 'class="home-intro"')
 
     def test_blog_page_contains_no_token(self):
         response = self.client.get('/')
@@ -212,7 +222,7 @@ class PageStructureTests(TestCase):
     def setUp(self):
         self.post = Post.objects.create(status=Post.PUBLISHED, title='Un article', content='<p>Contenu</p>', category='CODE')
         self.urls = ['/', '/blog/', self.post.get_absolute_url(), '/cook/', '/code/', '/change/',
-                     '/chef/', '/chef/about/', '/chef/gallery/']
+                     '/le-developpeur/', '/l-explorateur/', '/chef/', '/chef/about/', '/chef/gallery/']
 
     def test_one_h1_canonical_and_description(self):
         for url in self.urls:

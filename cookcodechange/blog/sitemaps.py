@@ -31,6 +31,7 @@ class PageSitemap(_SiteSitemap):
 
     def items(self):
         return ['home', 'rubric_cook', 'rubric_code', 'rubric_change', 'all_posts',
+                'about_developpeur', 'about_explorateur',
                 'portfolio:portfolio', 'portfolio:about', 'portfolio:gallery']
 
     def location(self, name):

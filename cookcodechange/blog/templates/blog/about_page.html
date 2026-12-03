@@ -1,0 +1,25 @@
+{% extends "blog/base_blog.html" %}
+
+{% block seo %}{% include "partials/seo.html" with title=page.title|add:" – Michele Valsania" description=description %}{% endblock %}
+
+{% block content %}
+<main id="main-content" class="posts-layout">
+    <article class="article">
+        <header class="article__header">
+            <h1>{{ page.title }}</h1>
+            {% if page.subtitle %}<p class="list-header__subtitle">{{ page.subtitle }}</p>{% endif %}
+        </header>
+        <div class="content">
+            {{ page.content|safe }}
+            {% if projects %}
+            <h2>Mes projets</h2>
+            <ul>
+                {% for project in projects %}
+                <li><a href="{{ project.url }}" rel="noopener">{{ project.title }}</a>{% if project.description %} — {{ project.description }}{% endif %}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+    </article>
+</main>
+{% endblock %}
