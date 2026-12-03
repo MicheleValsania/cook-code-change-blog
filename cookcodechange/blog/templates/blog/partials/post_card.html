@@ -8,7 +8,7 @@
     <div class="post-card__body">
         <p class="post-card__meta">
             <a href="{{ post.rubric_url }}" class="rubric-label rubric-label--{{ post.category_slug }}">{{ post.category_name }}</a>
-            <span>{{ post.created_at|date:"j F Y" }} · {{ post.reading_time }} min de lecture</span>
+            <span>{{ post.display_date|date:"j F Y" }} · {{ post.reading_time }} min de lecture</span>
         </p>
         {% if heading == "h3" %}<h3 class="post-card__title">{% else %}<h2 class="post-card__title">{% endif %}
             <a href="{{ post.get_absolute_url }}">{{ post.title }}</a>

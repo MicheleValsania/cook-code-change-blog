@@ -9,7 +9,7 @@ from .models import Post, StaticPage
 
 class PostSeoTests(TestCase):
     def test_meta_description_has_no_html(self):
-        post = Post.objects.create(
+        post = Post.objects.create(status=Post.PUBLISHED, 
             title='Gérer un restaurant',
             content='<p>Le r&ecirc;ve d&#39;ouvrir <strong>un restaurant</strong>&nbsp;en Provence.</p>',
         )
@@ -18,26 +18,26 @@ class PostSeoTests(TestCase):
         self.assertIn('rêve', post.meta_description)
 
     def test_long_content_is_truncated(self):
-        post = Post.objects.create(title='Titre', content='<p>' + 'mot ' * 200 + '</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Titre', content='<p>' + 'mot ' * 200 + '</p>')
         self.assertLessEqual(len(post.meta_description), 160)
         self.assertTrue(post.meta_description.endswith('...'))
 
     def test_keywords_ignore_html_tags(self):
-        post = Post.objects.create(
+        post = Post.objects.create(status=Post.PUBLISHED, 
             title='Cuisine', content='<p>cuisine cuisine provence provence provence</p>'
         )
         self.assertTrue(post.keywords.startswith('provence'))
         self.assertNotIn('strong', post.keywords)
 
     def test_manual_seo_fields_are_kept(self):
-        post = Post.objects.create(
+        post = Post.objects.create(status=Post.PUBLISHED, 
             title='Titre', content='<p>Texte</p>', meta_description='Ma description', keywords='a, b'
         )
         self.assertEqual(post.meta_description, 'Ma description')
         self.assertEqual(post.keywords, 'a, b')
 
     def test_saving_existing_post_works(self):
-        post = Post.objects.create(title='Titre', content='<p>Texte</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Titre', content='<p>Texte</p>')
         post.title = 'Nouveau titre'
         post.save()  # prima il segnale is_featured l'avrebbe fatto crashare se attivo
         self.assertEqual(Post.objects.get(pk=post.pk).title, 'Nouveau titre')
@@ -45,7 +45,7 @@ class PostSeoTests(TestCase):
 
 class PublicPagesTests(TestCase):
     def setUp(self):
-        self.post = Post.objects.create(title='Un article', content='<p>Contenu</p>')
+        self.post = Post.objects.create(status=Post.PUBLISHED, title='Un article', content='<p>Contenu</p>')
 
     def test_pages_respond(self):
         for url in ['/', '/blog/', '/cook/', '/code/', '/change/', self.post.get_absolute_url(),
@@ -83,7 +83,7 @@ class AdminSeoEndpointTests(TestCase):
 
 class FrenchContentTests(TestCase):
     def setUp(self):
-        self.post = Post.objects.create(title='Gérer un restaurant', content='<p>Texte</p>', category='COOK')
+        self.post = Post.objects.create(status=Post.PUBLISHED, title='Gérer un restaurant', content='<p>Texte</p>', category='COOK')
 
     def test_rubric_page_lists_its_posts(self):
         response = self.client.get('/cook/')
@@ -91,7 +91,7 @@ class FrenchContentTests(TestCase):
         self.assertNotContains(self.client.get('/code/'), 'Gérer un restaurant')
 
     def test_dates_and_labels_in_french(self):
-        Post.objects.filter(pk=self.post.pk).update(created_at='2025-07-21T10:00:00Z')
+        Post.objects.filter(pk=self.post.pk).update(published_at='2025-07-21T10:00:00Z')
         response = self.client.get('/')
         self.assertContains(response, '21 juillet 2025')
         self.assertContains(response, "Lire l'article")
@@ -107,23 +107,23 @@ class FrenchContentTests(TestCase):
 
 class SlugAndRedirectTests(TestCase):
     def test_slug_from_title(self):
-        post = Post.objects.create(title="Le Restaurant de l'Amour Retrouvé", content='<p>x</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title="Le Restaurant de l'Amour Retrouvé", content='<p>x</p>')
         self.assertEqual(post.slug, 'le-restaurant-de-l-amour-retrouve')
         self.assertEqual(post.get_absolute_url(), '/blog/le-restaurant-de-l-amour-retrouve/')
 
     def test_duplicate_titles_get_unique_slugs(self):
-        a = Post.objects.create(title='Saisir le Vide', content='<p>x</p>')
-        b = Post.objects.create(title='Saisir le Vide', content='<p>x</p>')
+        a = Post.objects.create(status=Post.PUBLISHED, title='Saisir le Vide', content='<p>x</p>')
+        b = Post.objects.create(status=Post.PUBLISHED, title='Saisir le Vide', content='<p>x</p>')
         self.assertEqual((a.slug, b.slug), ('saisir-le-vide', 'saisir-le-vide-2'))
 
     def test_slug_does_not_change_when_title_changes(self):
-        post = Post.objects.create(title='Premier titre', content='<p>x</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Premier titre', content='<p>x</p>')
         post.title = 'Nouveau titre'
         post.save()
         self.assertEqual(post.slug, 'premier-titre')
 
     def test_old_urls_redirect_permanently(self):
-        post = Post.objects.create(title='Un article', content='<p>x</p>', category='CODE')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Un article', content='<p>x</p>', category='CODE')
         cases = {
             f'/post/{post.pk}/': post.get_absolute_url(),
             '/category/VENTRE/': '/cook/',
@@ -146,14 +146,14 @@ class SlugAndRedirectTests(TestCase):
 
 class CoverAndSitemapTests(TestCase):
     def test_cover_is_first_image_of_content(self):
-        post = Post.objects.create(title='Avec image', content='<figure><img src="/media/chef.png"></figure><p>x</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Avec image', content='<figure><img src="/media/chef.png"></figure><p>x</p>')
         self.assertEqual(post.cover_url, '/media/chef.png')
         self.assertEqual(post.cover_absolute_url, 'https://cookcodechange.com/media/chef.png')
         self.assertContains(self.client.get('/'), 'src="/media/chef.png"')
 
     @override_settings(ALLOWED_HOSTS=['www.cookcodechange.com'])
     def test_sitemap_uses_official_domain_and_slugs(self):
-        post = Post.objects.create(title='Mon article', content='<p>x</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Mon article', content='<p>x</p>')
         xml = self.client.get('/sitemap.xml', HTTP_HOST='www.cookcodechange.com').content.decode()
         self.assertIn('<loc>https://cookcodechange.com/blog/mon-article/</loc>', xml)
         self.assertIn('<loc>https://cookcodechange.com/cook/</loc>', xml)
@@ -165,27 +165,27 @@ class CoverAndSitemapTests(TestCase):
         self.assertIn('Disallow: /admin/', body)
 
     def test_article_has_structured_data(self):
-        post = Post.objects.create(title='Mon article', content='<p>x</p>', meta_description='Résumé')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Mon article', content='<p>x</p>', meta_description='Résumé')
         response = self.client.get(post.get_absolute_url())
         self.assertContains(response, '"@type": "BlogPosting"')
         self.assertContains(response, '"headline": "Mon article"')
 
     def test_archive_pagination_noindex_after_first_page(self):
         for i in range(12):
-            Post.objects.create(title=f'Article {i}', content='<p>x</p>')
+            Post.objects.create(status=Post.PUBLISHED, title=f'Article {i}', content='<p>x</p>')
         self.assertContains(self.client.get('/blog/'), 'index, follow')
         self.assertContains(self.client.get('/blog/?page=2'), 'noindex, follow')
 
 
 class MetaDescriptionUpdateTests(TestCase):
     def test_auto_description_follows_content_changes(self):
-        post = Post.objects.create(title='Titre', content='<p>Premier texte</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Titre', content='<p>Premier texte</p>')
         post.content = '<p>Nouveau texte</p>'
         post.save()
         self.assertEqual(post.meta_description, 'Nouveau texte')
 
     def test_manual_description_is_kept_after_edit(self):
-        post = Post.objects.create(title='Titre', content='<p>Premier texte</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Titre', content='<p>Premier texte</p>')
         post.meta_description = 'Ma description écrite à la main'
         post.save()
         post.content = '<p>Nouveau texte</p>'
@@ -193,14 +193,14 @@ class MetaDescriptionUpdateTests(TestCase):
         self.assertEqual(post.meta_description, 'Ma description écrite à la main')
 
     def test_seo_score_is_recomputed_on_edit(self):
-        post = Post.objects.create(title='Court', content='<p>x</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Court', content='<p>x</p>')
         old_score = post.seo_score
         post.title = 'Un titre nettement plus long et descriptif'
         post.save()
         self.assertGreater(post.seo_score, old_score)
 
     def test_open_graph_tags(self):
-        post = Post.objects.create(title='Titre', content='<p>Un contenu</p>')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Titre', content='<p>Un contenu</p>')
         response = self.client.get(post.get_absolute_url())
         self.assertContains(response, '<meta property="og:description" content="Un contenu">', html=True)
         self.assertContains(response, f'<meta property="og:url" content="https://cookcodechange.com{post.get_absolute_url()}">', html=True)
@@ -210,7 +210,7 @@ class PageStructureTests(TestCase):
     """Regole SEO valide per tutte le pagine pubbliche."""
 
     def setUp(self):
-        self.post = Post.objects.create(title='Un article', content='<p>Contenu</p>', category='CODE')
+        self.post = Post.objects.create(status=Post.PUBLISHED, title='Un article', content='<p>Contenu</p>', category='CODE')
         self.urls = ['/', '/blog/', self.post.get_absolute_url(), '/cook/', '/code/', '/change/',
                      '/chef/', '/chef/about/', '/chef/gallery/']
 
@@ -230,7 +230,67 @@ class PageStructureTests(TestCase):
                 self.assertNotContains(self.client.get(url), 'instagram', status_code=200)
 
     def test_post_has_article_og_type_and_image(self):
-        post = Post.objects.create(title='Avec image', content='<p>x</p>', image='posts/test.jpg')
+        post = Post.objects.create(status=Post.PUBLISHED, title='Avec image', content='<p>x</p>', image='posts/test.jpg')
         response = self.client.get(post.get_absolute_url())
         self.assertContains(response, '<meta property="og:type" content="article">', html=True)
         self.assertContains(response, 'content="https://cookcodechange.com/media/posts/test.jpg"')
+
+
+class DraftTests(TestCase):
+    """Le bozze non devono mai comparire al pubblico."""
+
+    def setUp(self):
+        self.draft = Post.objects.create(title='Brouillon secret', content='<p>x</p>', category='COOK')
+        self.published = Post.objects.create(status=Post.PUBLISHED, title='Article public',
+                                             content='<p>x</p>', category='COOK')
+
+    def test_new_posts_are_drafts_by_default(self):
+        self.assertEqual(self.draft.status, Post.DRAFT)
+        self.assertIsNone(self.draft.published_at)
+        self.assertFalse(self.draft.is_public)
+
+    def test_publishing_sets_the_date(self):
+        self.assertIsNotNone(self.published.published_at)
+        self.assertTrue(self.published.is_public)
+
+    def test_drafts_hidden_everywhere(self):
+        for url in ['/', '/blog/', '/cook/', '/sitemap.xml', self.published.get_absolute_url()]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertNotContains(response, 'Brouillon secret')
+                self.assertNotContains(response, self.draft.slug)
+        self.assertEqual(self.client.get(self.draft.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.client.get(f'/post/{self.draft.pk}/').status_code, 404)
+
+    def test_staff_can_preview_drafts_not_indexed(self):
+        staff = get_user_model().objects.create_superuser('chef', 'c@c.fr', 'pass')
+        self.client.force_login(staff)
+        response = self.client.get(self.draft.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'est un brouillon')
+        self.assertContains(response, 'noindex, follow')
+
+    def test_scheduled_post_waits_for_its_date(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        future = Post.objects.create(status=Post.PUBLISHED, title='Programmé', content='<p>x</p>',
+                                     published_at=timezone.now() + timedelta(days=2))
+        self.assertFalse(future.is_public)
+        self.assertNotContains(self.client.get('/'), 'Programmé')
+        self.assertEqual(self.client.get(future.get_absolute_url()).status_code, 404)
+
+    def test_admin_actions(self):
+        staff = get_user_model().objects.create_superuser('chef', 'c@c.fr', 'pass')
+        self.client.force_login(staff)
+        self.client.post('/admin/blog/post/', {'action': 'publish', '_selected_action': [self.draft.pk]})
+        self.draft.refresh_from_db()
+        self.assertTrue(self.draft.is_public)
+        self.client.post('/admin/blog/post/', {'action': 'unpublish', '_selected_action': [self.draft.pk]})
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.status, Post.DRAFT)
+
+    def test_admin_add_form_defaults_to_draft(self):
+        staff = get_user_model().objects.create_superuser('chef', 'c@c.fr', 'pass')
+        self.client.force_login(staff)
+        response = self.client.get('/admin/blog/post/add/')
+        self.assertContains(response, '<option value="DRAFT" selected>Brouillon</option>', html=True)

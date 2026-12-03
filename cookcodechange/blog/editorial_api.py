@@ -33,6 +33,8 @@ def post_summary(post):
     return {
         "id": post.pk, "slug": post.slug, "title": post.title,
         "category": post.category, "updated_at": post.updated_at.isoformat(),
+        "status": post.status,
+        "published_at": post.published_at.isoformat() if post.published_at else None,
         "url": post.get_absolute_url(), "cover_url": post.cover_url,
         "meta_description": post.meta_description,
     }

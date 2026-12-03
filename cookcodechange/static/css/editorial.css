@@ -146,3 +146,7 @@ footer{max-width:1160px;margin:65px auto 0;padding:0 28px 30px}
 .article .content{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.header-content i{transition:none!important}}
+
+/* Anteprima di una bozza (visibile solo allo staff) */
+.preview-banner{max-width:760px;margin:0 auto 2rem;padding:.75rem 1rem;border:1px solid var(--accent);background:#fff4e8;font:600 14px/1.5 Inter,Arial,sans-serif;color:var(--ink)}
+.preview-banner a{color:var(--accent);margin-left:.5rem}

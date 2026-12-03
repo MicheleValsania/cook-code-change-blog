@@ -29,8 +29,9 @@ class ResourceAdmin(admin.ModelAdmin):
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
-    list_display = ('title', 'get_category_display', 'get_tags_count', 'created_at', 'updated_at', 'seo_score', 'get_image_thumbnail')
-    list_filter = ('category', 'tags', 'created_at')
+    list_display = ('title', 'status', 'get_category_display', 'published_at', 'updated_at', 'seo_score', 'get_image_thumbnail')
+    list_filter = ('status', 'category', 'tags', 'published_at')
+    actions = ['publish', 'unpublish']
     search_fields = ('title', 'content', 'slug')
     filter_horizontal = ('tags',)
     readonly_fields = ('seo_score', 'created_at', 'updated_at', 'get_image_preview')
@@ -47,12 +48,36 @@ class PostAdmin(admin.ModelAdmin):
                 ('created_at', 'updated_at'),
             )
         }),
+        ('Publication', {
+            'fields': (('status', 'published_at'),),
+            'description': "Les brouillons ne sont visibles que par vous (bouton « Voir sur le site » pour l'aperçu). "
+                           "Une date de publication future programme la mise en ligne.",
+        }),
         ('SEO', {
             'fields': ('slug', 'seo_title', 'meta_description', 'keywords', 'seo_score'),
             'classes': ('collapse',),
             'description': 'Ces champs sont générés automatiquement mais peuvent être modifiés manuellement.'
         }),
     )
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        initial.setdefault('status', Post.DRAFT)
+        return initial
+
+    @admin.action(description='Publier les articles sélectionnés')
+    def publish(self, request, queryset):
+        count = 0
+        for post in queryset.exclude(status=Post.PUBLISHED):
+            post.status = Post.PUBLISHED
+            post.save()  # save() remplit published_at
+            count += 1
+        self.message_user(request, f'{count} article(s) publié(s).')
+
+    @admin.action(description='Repasser en brouillon')
+    def unpublish(self, request, queryset):
+        count = queryset.filter(status=Post.PUBLISHED).update(status=Post.DRAFT)
+        self.message_user(request, f'{count} article(s) repassé(s) en brouillon.')
 
     def get_category_display(self, obj):
         return obj.get_category_display()

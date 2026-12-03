@@ -19,7 +19,19 @@ class Tag(models.Model):
     def __str__(self) -> str:
         return str(self.name)
 
+class PublishedManager(models.Manager):
+    """Solo gli articoli visibili al pubblico: pubblicati e con data già passata."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            status=Post.PUBLISHED, published_at__lte=timezone.now()
+        ).order_by('-published_at', '-pk')
+
+
 class Post(models.Model):
+
+    DRAFT, PUBLISHED = 'DRAFT', 'PUBLISHED'
+    STATUS_CHOICES = [(DRAFT, 'Brouillon'), (PUBLISHED, 'Publié')]
 
     COOK, CODE, CHANGE = 'COOK', 'CODE', 'CHANGE'
     CATEGORY_CHOICES = [
@@ -38,6 +50,12 @@ class Post(models.Model):
     content = CKEditor5Field('Content', config_name='default')  # Contenuto del post
     created_at = models.DateTimeField(default=timezone.now)  # Data di creazione
     updated_at = models.DateTimeField(auto_now=True)  # Data di aggiornamento
+    status = models.CharField(
+        'Statut', max_length=10, choices=STATUS_CHOICES, default=DRAFT, db_index=True,
+        help_text="Un brouillon n'apparaît ni sur le site ni dans la sitemap.")
+    published_at = models.DateTimeField(
+        'Date de publication', null=True, blank=True, db_index=True,
+        help_text="Remplie automatiquement à la publication. Une date future programme la publication.")
     tags = models.ManyToManyField(Tag, related_name='posts', blank=True)  # Relazione con i tag
     category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default=COOK)
     image = models.ImageField(upload_to='posts/', null=True, blank=True)
@@ -51,8 +69,21 @@ class Post(models.Model):
     def __str__(self) -> str:
         return str(self.title)
 
+    objects = models.Manager()
+    published = PublishedManager()
+
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def is_public(self):
+        return (self.status == self.PUBLISHED and self.published_at is not None
+                and self.published_at <= timezone.now())
+
+    @property
+    def display_date(self):
+        """Data mostrata ai lettori: quella di pubblicazione, altrimenti di creazione."""
+        return self.published_at or self.created_at
 
     def get_absolute_url(self):
         return reverse('post_detail', args=[self.slug])
@@ -120,6 +151,8 @@ class Post(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = self._unique_slug()
+        if self.status == self.PUBLISHED and not self.published_at:
+            self.published_at = timezone.now()
         text = self.plain_text()
 
         if not self.meta_description or self._meta_description_is_auto():

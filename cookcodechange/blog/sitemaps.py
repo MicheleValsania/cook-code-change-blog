@@ -20,7 +20,7 @@ class PostSitemap(_SiteSitemap):
     priority = 0.8
 
     def items(self):
-        return Post.objects.all()
+        return Post.published.all()
 
     def lastmod(self, post):
         return post.updated_at
