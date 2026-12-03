@@ -2,3 +2,4 @@ Django>=5.2,<5.3            # 5.2 è LTS (supporto fino ad aprile 2028)
 django-ckeditor-5>=0.2.20,<0.3
 Pillow>=10.0                # necessario per ImageField
 python-dotenv>=1.0          # carica il file .env in sviluppo
+django-simple-history>=3.8,<4  # cronologia e ripristino delle versioni

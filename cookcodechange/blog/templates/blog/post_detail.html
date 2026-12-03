@@ -1,9 +1,9 @@
 {% extends "blog/base_blog.html" %}
 
-{% block seo %}{% firstof post.seo_title post.title as page_title %}{% include "partials/seo.html" with title=page_title|add:" – Cook Code Change" description=post.meta_description og_type="article" image=post.cover_absolute_url %}{% endblock %}
+{% block seo %}{% firstof post.seo_title post.title as page_title %}{% include "partials/seo.html" with title=page_title|add:" – Cook Code Change" description=post.meta_description og_type="article" image=post.cover_absolute_url noindex=is_preview %}{% endblock %}
 
 {% block blog_head %}
-    <meta property="article:published_time" content="{{ post.created_at|date:'c' }}">
+    <meta property="article:published_time" content="{{ post.display_date|date:'c' }}">
     <meta property="article:modified_time" content="{{ post.updated_at|date:'c' }}">
     <meta property="article:section" content="{{ post.category_name }}">
     <script type="application/ld+json">
@@ -13,7 +13,7 @@
       "headline": "{{ post.title|escapejs }}",
       "description": "{{ post.meta_description|escapejs }}",
       {% if post.cover_absolute_url %}"image": "{{ post.cover_absolute_url }}",{% endif %}
-      "datePublished": "{{ post.created_at|date:'c' }}",
+      "datePublished": "{{ post.display_date|date:'c' }}",
       "dateModified": "{{ post.updated_at|date:'c' }}",
       "inLanguage": "fr-FR",
       "articleSection": "{{ post.category_name }}",
@@ -26,11 +26,17 @@
 
 {% block content %}
     <main id="main-content" class="posts-layout">
+        {% if is_preview %}
+        <p class="preview-banner" role="status">
+            Aperçu — cet article {% if post.status == 'DRAFT' %}est un brouillon{% else %}sera publié le {{ post.published_at|date:"j F Y à H:i" }}{% endif %} et n'est visible que par vous.
+            <a href="{% url 'admin:blog_post_change' post.pk %}">Modifier</a>
+        </p>
+        {% endif %}
         <article class="wide-post article">
             <header class="article__header">
                 <p class="post-card__meta">
                     <a href="{{ post.rubric_url }}" class="rubric-label rubric-label--{{ post.category_slug }}">{{ post.category_name }}</a>
-                    <span><time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:"j F Y" }}</time> · {{ post.reading_time }} min de lecture</span>
+                    <span><time datetime="{{ post.display_date|date:'c' }}">{{ post.display_date|date:"j F Y" }}</time> · {{ post.reading_time }} min de lecture</span>
                 </p>
                 <h1>{{ post.title }}</h1>
                 <p class="article-byline">Par Michele Valsania</p>

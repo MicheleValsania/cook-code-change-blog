@@ -29,7 +29,7 @@ def _description(page, fallback):
 
 
 def home(request):
-    posts = list(Post.objects.all()[:7])
+    posts = list(Post.published.all()[:7])
     intro = _page_text('ACCUEIL')
     rubrics = []
     for code, label in Post.CATEGORY_CHOICES:
@@ -39,7 +39,7 @@ def home(request):
             'slug': Post.CATEGORY_SLUGS[code],
             'name': name,
             'subtitle': page.subtitle if page and page.subtitle else subtitle,
-            'count': Post.objects.filter(category=code).count(),
+            'count': Post.published.filter(category=code).count(),
         })
     return render(request, 'blog/home.html', {
         'intro': intro,
@@ -54,7 +54,7 @@ def home(request):
 
 
 def all_posts(request):
-    page = Paginator(Post.objects.all(), POSTS_PER_PAGE).get_page(request.GET.get('page'))
+    page = Paginator(Post.published.all(), POSTS_PER_PAGE).get_page(request.GET.get('page'))
     return render(request, 'blog/post_list.html', {
         'title': 'Tous les articles',
         'subtitle': 'Restauration, écriture numérique, parcours de changement',
@@ -78,7 +78,7 @@ def rubric(request, rubric_slug):
         'subtitle': page.subtitle if page and page.subtitle else subtitle,
         'intro': page,
         'description': _description(page, f"{name} : {subtitle}. Les articles de Michele Valsania."),
-        'posts': Post.objects.filter(category=code),
+        'posts': Post.published.filter(category=code),
         'rubric_slug': rubric_slug,
     })
 
@@ -88,26 +88,31 @@ def posts_by_tag(request, tag_name):
     return render(request, 'blog/post_list.html', {
         'title': f'Articles : {tag.name}',
         'description': f"Les articles de Cook Code Change sur le thème « {tag.name} ».",
-        'posts': tag.posts.all(),
+        'posts': Post.published.filter(tags=tag),
     })
 
 
 def post_detail(request, slug):
     post = get_object_or_404(Post, slug=slug)
-    same_rubric = Post.objects.filter(category=post.category).exclude(pk=post.pk)
+    # Le bozze (e gli articoli programmati) sono visibili solo allo staff, come anteprima
+    if not post.is_public and not request.user.is_staff:
+        raise Http404('Article introuvable')
+    same_rubric = Post.published.filter(category=post.category).exclude(pk=post.pk)
+    date = post.display_date
     return render(request, 'blog/post_detail.html', {
         'post': post,
         'related_posts': same_rubric[:4],
         # articolo precedente e successivo nella stessa rubrica (in ordine di data)
-        'previous_post': same_rubric.filter(created_at__lt=post.created_at).first(),
-        'next_post': same_rubric.filter(created_at__gt=post.created_at).order_by('created_at').first(),
+        'previous_post': same_rubric.filter(published_at__lt=date).first(),
+        'next_post': same_rubric.filter(published_at__gt=date).order_by('published_at').first(),
+        'is_preview': not post.is_public,
     })
 
 
 # --- Redirect permanenti dai vecchi indirizzi -------------------------------
 
 def old_post_redirect(request, pk):
-    return redirect(get_object_or_404(Post, pk=pk), permanent=True)
+    return redirect(get_object_or_404(Post.published, pk=pk), permanent=True)
 
 
 def old_category_redirect(request, category):
