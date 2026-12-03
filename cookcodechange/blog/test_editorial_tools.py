@@ -1,6 +1,7 @@
 """Regole degli strumenti editoriali usati da Claude (via MCP) e dall'API di lettura."""
 import json
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase, TransactionTestCase
 
 from . import editorial_tools as tools
@@ -22,7 +23,8 @@ class DraftOnlyTests(TestCase):
     def test_update_never_changes_publication(self):
         post = Post.objects.create(status=Post.PUBLISHED, title='Publié', content='<p>a</p>', category='COOK')
         published_at = post.published_at
-        tools.update_post(post.pk, 'correction', content_html='<p>b</p>')
+        tools.update_post(post.pk, 'correction', tools.current_version(post), confirm_live=True,
+                          content_html='<p>b</p>')
         post.refresh_from_db()
         self.assertEqual((post.status, post.published_at, post.content), (Post.PUBLISHED, published_at, '<p>b</p>'))
 
@@ -45,7 +47,8 @@ class HistoryAttributionTests(TestCase):
     def test_changes_are_signed_and_restorable(self):
         post = Post.objects.create(status=Post.PUBLISHED, title='Article', content='<p>original</p>', category='COOK')
         original = post.history.latest().history_id
-        tools.update_post(post.pk, 'réécriture', content_html='<p>nouveau</p>')
+        tools.update_post(post.pk, 'réécriture', tools.current_version(post), confirm_live=True,
+                          content_html='<p>nouveau</p>')
         latest = post.history.latest()
         self.assertEqual(latest.history_user.username, 'claude')
         self.assertEqual(latest.history_change_reason, 'Claude : réécriture')
@@ -53,18 +56,59 @@ class HistoryAttributionTests(TestCase):
         self.assertFalse(latest.history_user.has_usable_password())
 
         Post.objects.filter(pk=post.pk).update(status=Post.DRAFT)  # retiré entre-temps par Michele
-        tools.restore_version('post', post.pk, original, 'retour arrière')
+        tools.restore_version('post', post.pk, original, 'retour arrière', tools.current_version(post))
         post.refresh_from_db()
         self.assertEqual(post.content, '<p>original</p>')
         self.assertEqual(post.status, Post.DRAFT)  # la restauration ne republie pas
 
     def test_versions_listing(self):
         page = StaticPage.objects.get(page_type='COOK')
-        tools.update_page('cook', 'nouvelle intro', subtitle='Sous-titre')
+        tools.update_page('cook', 'nouvelle intro', tools.current_version(page), confirm_live=True,
+                          subtitle='Sous-titre')
         versions = tools.list_versions('page', page.pk)['items']
         self.assertEqual(versions[0]['reason'], 'Claude : nouvelle intro')
         old = tools.get_version('page', page.pk, versions[-1]['version_id'])
         self.assertEqual(old['page_type'], 'COOK')
+
+
+class OverwriteProtectionTests(TestCase):
+    """Non si sovrascrive il lavoro di Michele e non si tocca il sito senza conferma."""
+
+    def setUp(self):
+        self.chef = get_user_model().objects.create_superuser('mikomiko', 'm@m.fr', 'pass')
+        self.post = Post.objects.create(status=Post.PUBLISHED, title='Article',
+                                        content='<p>version lue</p>', category='COOK')
+
+    def test_stale_copy_is_refused(self):
+        read = tools.get_post(self.post.pk)['version_id']
+        # Michele ajoute une image dans l'admin après la lecture
+        self.post.content = '<figure><img src="/media/couverture.png"></figure><p>version lue</p>'
+        self.post._history_user = self.chef
+        self.post.save()
+        with self.assertRaisesMessage(tools.EditorialError, 'mikomiko'):
+            tools.update_post(self.post.pk, 'correction', read, confirm_live=True,
+                              content_html='<p>ancienne copie</p>')
+        self.post.refresh_from_db()
+        self.assertIn('couverture.png', self.post.content)  # son travail est intact
+
+    def test_live_content_needs_confirmation(self):
+        version = tools.get_post(self.post.pk)['version_id']
+        with self.assertRaisesMessage(tools.EditorialError, 'confirm_live'):
+            tools.update_post(self.post.pk, 'correction', version, content_html='<p>x</p>')
+        page = StaticPage.objects.get(page_type='COOK')
+        with self.assertRaisesMessage(tools.EditorialError, 'confirm_live'):
+            tools.update_page('COOK', 'intro', tools.current_version(page), subtitle='x')
+        project = tools.create_project('Projet', 'https://example.com', 'test')
+        with self.assertRaisesMessage(tools.EditorialError, 'confirm_live'):
+            tools.update_project(project['id'], 'test', project['version_id'], title='y')
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.content, '<p>version lue</p>')
+
+    def test_drafts_need_no_confirmation(self):
+        draft = tools.create_draft('Brouillon', '<p>a</p>', 'COOK', reason='premier jet')
+        updated = tools.update_post(draft['id'], 'suite', draft['version_id'], content_html='<p>b</p>')
+        self.assertEqual(updated['content_html'], '<p>b</p>')
+        self.assertNotEqual(updated['version_id'], draft['version_id'])
 
 
 class HtmlCleaningTests(TestCase):
@@ -116,7 +160,11 @@ class McpServerTests(TransactionTestCase):
             self.assertEqual(init.status_code, 200)
             self.assertIn('brouillon', init.json()['result']['instructions'])
 
-            names = {t['name'] for t in self.rpc(client, 'tools/list').json()['result']['tools']}
+            listed = self.rpc(client, 'tools/list').json()['result']['tools']
+            names = {t['name'] for t in listed}
+            for tool in listed:
+                if tool['name'] in {'update_post', 'update_page', 'update_project', 'restore_version'}:
+                    self.assertIn('expected_version_id', tool['inputSchema']['required'], tool['name'])
             self.assertIn('create_draft', names)
             self.assertFalse(names & {'publish_post', 'delete_post'})
 
