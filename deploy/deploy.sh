@@ -55,4 +55,12 @@ log "Riavvio di gunicorn"
 sudo /usr/bin/systemctl restart gunicorn
 sleep 2
 systemctl is-active --quiet gunicorn
+
+# Server MCP per Claude: solo se il servizio è installato e attivo
+if systemctl is-enabled --quiet cookcodechange-mcp 2>/dev/null; then
+  log "Riavvio del server MCP"
+  sudo /usr/bin/systemctl restart cookcodechange-mcp
+  sleep 2
+  systemctl is-active --quiet cookcodechange-mcp
+fi
 log "Deploy completato"
