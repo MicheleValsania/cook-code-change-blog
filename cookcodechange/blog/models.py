@@ -215,6 +215,9 @@ class StaticPage(models.Model):
         ('COOK', 'Rubrique Cook'),
         ('CODE', 'Rubrique Code'),
         ('CHANGE', 'Rubrique Change'),
+        # menu « Mes casquettes »
+        ('DEVELOPPEUR', 'Mes casquettes — Le développeur'),
+        ('L_EXPLORATEUR', "Mes casquettes — L'explorateur"),
         # vecchie pagine, non più pubblicate: restano solo come archivio
         ('CODEUR', 'Archive — ancienne page « Le Codeur »'),
         ('EXPLORATEUR', "Archive — ancienne page « L'Explorateur »"),

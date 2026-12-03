@@ -83,6 +83,16 @@ def rubric(request, rubric_slug):
     })
 
 
+def about_page(request, page_type):
+    """Pagine del menu « Mes casquettes », modificabili dall'admin."""
+    page = get_object_or_404(StaticPage, page_type=page_type)
+    return render(request, 'blog/about_page.html', {
+        'page': page,
+        'description': _description(page, page.subtitle),
+        'projects': Resource.objects.all() if page_type == 'DEVELOPPEUR' else [],
+    })
+
+
 def posts_by_tag(request, tag_name):
     tag = get_object_or_404(Tag, name=tag_name)
     return render(request, 'blog/post_list.html', {

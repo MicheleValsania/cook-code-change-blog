@@ -25,17 +25,11 @@
 {% endblock %}
 
 {% block header_extra %}
-            <p class="tagline">{% if intro and intro.subtitle %}{{ intro.subtitle }}{% else %}Les carnets de Michele Valsania, chef{% endif %}</p>
+            <p class="tagline">{% if intro and intro.subtitle %}{{ intro.subtitle }}{% else %}Les carnets de Michele Valsania{% endif %}</p>
 {% endblock %}
 
 {% block content %}
 <main id="main-content" class="home">
-    {% if intro %}
-    <section class="home-intro">
-        {{ intro.content|safe }}
-    </section>
-    {% endif %}
-
     {% if featured %}
     <section class="home-featured" aria-labelledby="titre-une">
         <h2 id="titre-une" class="section-title">À la une</h2>

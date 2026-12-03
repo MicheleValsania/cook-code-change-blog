@@ -150,3 +150,15 @@ footer{max-width:1160px;margin:65px auto 0;padding:0 28px 30px}
 /* Anteprima di una bozza (visibile solo allo staff) */
 .preview-banner{max-width:760px;margin:0 auto 2rem;padding:.75rem 1rem;border:1px solid var(--accent);background:#fff4e8;font:600 14px/1.5 Inter,Arial,sans-serif;color:var(--ink)}
 .preview-banner a{color:var(--accent);margin-left:.5rem}
+
+/* Menu déroulant « Mes casquettes » */
+.menu-about{position:relative}
+.menu-about summary{position:relative;top:2px;font:500 14px/34px Inter,Arial,sans-serif;color:var(--ink);cursor:pointer;list-style:none}
+.menu-about summary::-webkit-details-marker{display:none}
+.menu-about summary::after{content:"▾";margin-left:.35em}
+.menu-about[open] summary::after{content:"▴"}
+.menu-about summary:hover,.menu-about summary.is-current{color:var(--accent);text-decoration:underline;text-underline-offset:.3em}
+.menu-about summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.main-menu .menu-about ul{position:absolute;right:0;top:calc(100% + 4px);z-index:1000;display:block;min-width:170px;margin:0;padding:6px 0;background:var(--paper);border:1px solid var(--ink)}
+.main-menu .menu-about li{margin:0}
+.main-menu .menu-about li a{display:block;padding:9px 16px}
