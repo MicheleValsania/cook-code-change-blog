@@ -1,0 +1,25 @@
+# Server MCP di cookcodechange per Claude.
+# Installazione (una volta, da root):
+#   cp deploy/cookcodechange-mcp.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now cookcodechange-mcp
+[Unit]
+Description=cookcodechange - server MCP per Claude
+After=network.target
+
+[Service]
+User=miko
+Group=www-data
+WorkingDirectory=/var/www/cookcodechange/cook-code-change-blog/cookcodechange
+ExecStart=/var/www/cookcodechange/venv/bin/python mcp_server.py
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+# il server ha 1 GB di RAM: limite di sicurezza
+MemoryMax=200M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

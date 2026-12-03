@@ -3,3 +3,5 @@ django-ckeditor-5>=0.2.20,<0.3
 Pillow>=10.0                # necessario per ImageField
 python-dotenv>=1.0          # carica il file .env in sviluppo
 django-simple-history>=3.8,<4  # cronologia e ripristino delle versioni
+mcp>=1.12,<2                # server MCP per Claude (mcp_server.py), include uvicorn
+nh3>=0.2,<1                 # ripulisce l'HTML scritto tramite MCP
