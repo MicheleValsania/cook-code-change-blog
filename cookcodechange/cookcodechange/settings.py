@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -176,7 +177,19 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles') 
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+# In produzione i file statici hanno un'impronta nel nome (stylesheet.3f2a9c.css):
+# a ogni modifica cambia il nome, quindi i browser non possono usare una copia vecchia.
+# In sviluppo e nei test si usano i nomi normali (non serve collectstatic).
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG or TESTING
+        else 'django.contrib.staticfiles.storage.ManifestStaticFilesStorage',
+    },
+}
 
 # Indirizzo ufficiale del sito (usato per canonical, sitemap e Open Graph)
 SITE_URL = os.environ.get('DJANGO_SITE_URL', 'https://cookcodechange.com').rstrip('/')
